@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: warung-voice-ai
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: DAILY_BUDGET_USD
+        value: "2"
+      - key: MAX_CALL_DURATION_SEC
+        value: "240"
+      - key: KILL_SWITCH
+        value: "0"
