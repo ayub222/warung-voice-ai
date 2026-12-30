@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 8787);
 const PUBLIC_WSS_URL = process.env.PUBLIC_WSS_URL || '';
+const LLM={key:process.env.LLM_API_KEY||'',base:(process.env.LLM_BASE_URL||'https://api.groq.com/openai/v1').replace(/\/$/,''),model:process.env.LLM_MODEL||'llama-3.3-70b-versatile',maxTokens:Number(process.env.LLM_MAX_TOKENS||180)};
 const GUARD = {
   dailyBudgetUsd: Number(process.env.DAILY_BUDGET_USD || 2),
   monthlyBudgetUsd: Number(process.env.MONTHLY_BUDGET_USD || 20),
@@ -53,6 +54,22 @@ function summarize(items) {
   const total = items.reduce((a, i) => a + i.subtotal_idr, 0);
   const list = items.map(i => `${i.qty} ${i.name}`).join(', ');
   return { list, total };
+}
+async function askLlm(text){
+ if(!LLM.key)return null;
+ try{
+  const r=await fetch(LLM.base+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+LLM.key},body:JSON.stringify({model:LLM.model,max_tokens:LLM.maxTokens,temperature:0.4,messages:[{role:'system',content:'Kamu asisten suara Warung Ayub. Jawab bahasa Indonesia singkat maksimal 2 kalimat. Menu: nasi Rp15.000, ayam goreng Rp20.000, bakso Rp18.000, mie goreng Rp17.000, kopi Rp8.000, es teh Rp5.000. Buka 08.00-21.00 WIB. Jangan mengarang menu, harga, promo, atau janji. Arahkan ke pesanan bila cocok.'},{role:'user',content:text}]})});
+  if(!r.ok)return null;const j=await r.json();return j.choices?.[0]?.message?.content?.trim()||null;
+ }catch{return null}
+}
+function faq(text){
+ const t=text.toLowerCase();
+ if(/buka|tutup|jam/.test(t))return 'Kami buka setiap hari pukul delapan pagi sampai sembilan malam. Mau pesan apa?';
+ if(/alamat|lokasi|di mana|dimana/.test(t))return 'Alamat lengkap bisa kami kirim lewat WhatsApp. Mau pesan dulu?';
+ if(/bayar|pembayaran|qris|tunai/.test(t))return 'Pembayaran bisa tunai atau QRIS saat pesanan diambil. Mau pesan apa?';
+ if(/halo|hai|selamat/.test(t))return 'Halo, selamat datang di Warung Ayub. Mau pesan apa hari ini?';
+ if(/terima kasih|makasih/.test(t))return 'Sama-sama. Ada lagi yang mau dipesan?';
+ return null;
 }
 function todayCost() {
   const day = new Date().toISOString().slice(0, 10);
@@ -143,7 +160,7 @@ server.on('upgrade', (req, socket) => {
     writeJson(callsFile, calls);
   };
   const timer = setTimeout(() => { say('Maaf, waktu panggilan habis. Terima kasih sudah menghubungi Warung Ayub.'); wsSend(socket, { type: 'end' }); finish('blocked'); socket.end(); }, GUARD.maxCallDurationSec * 1000);
-  wsFrames(socket, raw => {
+  wsFrames(socket, async raw => {
     let msg; try { msg = JSON.parse(raw); } catch { return; }
     if (msg.type === 'setup') {
       session.callSid = msg.callSid || session.callSid;
@@ -186,7 +203,8 @@ server.on('upgrade', (req, socket) => {
     }
     const items = parseItems(text);
     if (!items.length) {
-      say('Maaf, saya belum menangkap pesanannya. Sebutkan misalnya: dua nasi, satu ayam, dan satu es teh.');
+      const answer = faq(text) || await askLlm(text);
+      say(answer || 'Maaf, saya belum menangkap pesanannya. Sebutkan misalnya: dua nasi, satu ayam, dan satu es teh.');
       return;
     }
     session.items = items; session.stage = 'confirm';
