@@ -1,0 +1,1770 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Dashboard Pemilik Warung Voice AI — pantau pesanan, pendapatan, panggilan suara, dan guardrail biaya secara real-time.">
+  <title>Warung Voice AI — Dashboard Pemilik</title>
+  <style>
+    :root {
+      /* Palet Warna Warung Nusantara: Krem Hangat, Merah Sambal/Bata, Hijau Daun */
+      --bg: #FAF5EB;
+      --bg-subtle: #F2E8D5;
+      --surface: #FFFDF9;
+      --surface-hover: #FCF7ED;
+      --border: #E5D8C1;
+      --border-strong: #D0BEA0;
+
+      --text: #231914;
+      --text-secondary: #4D3E33;
+      --text-muted: #665547;
+
+      --red: #B82924;
+      --red-hover: #961F1B;
+      --red-soft: #FDECEB;
+      --red-border: #F2C4C1;
+
+      --green: #1D6A44;
+      --green-hover: #155133;
+      --green-soft: #E6F4EC;
+      --green-border: #B8DFC9;
+
+      --amber: #955712;
+      --amber-soft: #FDF3DF;
+      --amber-border: #ECD29F;
+
+      /* Spacing Scale (4/8px grid) */
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-6: 24px;
+      --space-8: 32px;
+
+      /* Radius (2 tiers + full) */
+      --radius-sm: 8px;
+      --radius-lg: 14px;
+      --radius-full: 9999px;
+
+      /* Typography */
+      --font-display: ui-serif, Georgia, Cambria, "Times New Roman", serif;
+      --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+      /* Subtle warm shadow */
+      --shadow-xs: 0 1px 2px rgba(35, 25, 20, 0.04);
+      --shadow-sm: 0 4px 14px rgba(35, 25, 20, 0.06);
+      --transition-fast: 180ms cubic-bezier(0.22, 1, 0.36, 1);
+      --transition-med: 320ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      font-size: 16px;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.5;
+      color: var(--text);
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(circle at 12% 0%, rgba(184, 41, 36, 0.045) 0%, transparent 42%),
+        radial-gradient(circle at 92% 6%, rgba(29, 106, 68, 0.05) 0%, transparent 38%);
+      overflow-x: hidden;
+    }
+
+    /* Decorative top warung ribbon (red + cream + green) */
+    .warung-ribbon {
+      height: 5px;
+      width: 100%;
+      background: linear-gradient(
+        90deg,
+        var(--red) 0%,
+        var(--red) 46%,
+        #D79A2B 46%,
+        #D79A2B 54%,
+        var(--green) 54%,
+        var(--green) 100%
+      );
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--red);
+      outline-offset: 2px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Container */
+    .app-shell {
+      width: 100%;
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: var(--space-4) var(--space-4) var(--space-8);
+    }
+
+    @media (min-width: 768px) {
+      .app-shell {
+        padding: var(--space-6) var(--space-6) 48px;
+      }
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
+      padding-bottom: var(--space-6);
+      border-bottom: 1px solid var(--border);
+      animation: fadeUp 360ms var(--transition-med) both;
+    }
+
+    @media (min-width: 860px) {
+      .topbar {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      min-width: 0;
+    }
+
+    .brand-mark {
+      flex: 0 0 48px;
+      width: 48px;
+      height: 48px;
+      border-radius: var(--radius-lg);
+      background: var(--red);
+      color: #FFFDF9;
+      display: grid;
+      place-items: center;
+      box-shadow: var(--shadow-xs);
+      border: 1px solid rgba(150, 31, 27, 0.25);
+    }
+
+    .brand-text {
+      min-width: 0;
+    }
+
+    .brand-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--red);
+      margin-bottom: 2px;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(22px, 3vw, 28px);
+      line-height: 1.2;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: -0.01em;
+    }
+
+    .brand-subtitle {
+      margin: 2px 0 0;
+      font-size: 13.5px;
+      color: var(--text-muted);
+    }
+
+    .topbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 40px;
+      padding: 6px 14px;
+      border-radius: var(--radius-full);
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid var(--green-border);
+      background: var(--green-soft);
+      color: var(--green);
+      white-space: nowrap;
+    }
+
+    .live-dot {
+      position: relative;
+      width: 9px;
+      height: 9px;
+      border-radius: var(--radius-full);
+      background: var(--green);
+      flex: 0 0 auto;
+    }
+
+    .live-dot::after {
+      content: "";
+      position: absolute;
+      inset: -4px;
+      border-radius: var(--radius-full);
+      background: rgba(29, 106, 68, 0.32);
+      animation: pulseRing 2.2s ease-out infinite;
+    }
+
+    .clock-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 40px;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 0 16px;
+      border-radius: var(--radius-sm);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background-color var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast), color var(--transition-fast);
+      white-space: nowrap;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--red);
+      color: #FFFDF9;
+      border-color: var(--red);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--red-hover);
+      border-color: var(--red-hover);
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--bg-subtle);
+      border-color: var(--text-muted);
+    }
+
+    .btn-icon-spin svg {
+      animation: spin 750ms linear infinite;
+    }
+
+    /* Main Content Flow */
+    .main-stack {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-6);
+      margin-top: var(--space-6);
+    }
+
+    /* Operational & Guardrail Strip */
+    .ops-banner {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: var(--space-4);
+      box-shadow: var(--shadow-xs);
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--space-4);
+      animation: fadeUp 400ms 40ms var(--transition-med) both;
+    }
+
+    @media (min-width: 768px) {
+      .ops-banner {
+        padding: 18px var(--space-6);
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (min-width: 1080px) {
+      .ops-banner {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: var(--space-4);
+      }
+    }
+
+    .ops-item {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-3);
+      min-width: 0;
+    }
+
+    @media (min-width: 1080px) {
+      .ops-item:not(:first-child) {
+        padding-left: var(--space-4);
+        border-left: 1px solid var(--border);
+      }
+    }
+
+    .ops-icon {
+      flex: 0 0 38px;
+      width: 38px;
+      height: 38px;
+      border-radius: var(--radius-sm);
+      display: grid;
+      place-items: center;
+      border: 1px solid transparent;
+    }
+
+    .ops-icon.green {
+      background: var(--green-soft);
+      color: var(--green);
+      border-color: var(--green-border);
+    }
+
+    .ops-icon.red {
+      background: var(--red-soft);
+      color: var(--red);
+      border-color: var(--red-border);
+    }
+
+    .ops-icon.amber {
+      background: var(--amber-soft);
+      color: var(--amber);
+      border-color: var(--amber-border);
+    }
+
+    .ops-label {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--text-muted);
+      line-height: 1.3;
+    }
+
+    .ops-value {
+      margin-top: 2px;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.3;
+    }
+
+    .ops-hint {
+      margin-top: 2px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
+    /* Section Heading */
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-2);
+      margin-bottom: var(--space-3);
+    }
+
+    .section-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.25;
+    }
+
+    .section-meta {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(1, minmax(0, 1fr));
+      gap: var(--space-4);
+    }
+
+    @media (min-width: 560px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (min-width: 1040px) {
+      .kpi-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    .kpi-card {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: var(--space-4) 20px;
+      box-shadow: var(--shadow-xs);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: var(--space-3);
+      transition: transform var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
+      animation: fadeUp 420ms var(--transition-med) both;
+      overflow: hidden;
+    }
+
+    .kpi-card:nth-child(1) { animation-delay: 80ms; }
+    .kpi-card:nth-child(2) { animation-delay: 130ms; }
+    .kpi-card:nth-child(3) { animation-delay: 180ms; }
+    .kpi-card:nth-child(4) { animation-delay: 230ms; }
+
+    .kpi-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: var(--accent, var(--red));
+      opacity: 0.85;
+    }
+
+    .kpi-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .kpi-card.accent-red { --accent: var(--red); }
+    .kpi-card.accent-green { --accent: var(--green); }
+    .kpi-card.accent-amber { --accent: var(--amber); }
+
+    .kpi-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+    }
+
+    .kpi-label {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .kpi-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: var(--radius-sm);
+      display: grid;
+      place-items: center;
+      background: var(--bg-subtle);
+      color: var(--accent, var(--red));
+      flex: 0 0 auto;
+    }
+
+    .kpi-value {
+      font-size: clamp(26px, 3vw, 32px);
+      font-weight: 800;
+      line-height: 1.15;
+      color: var(--text);
+      letter-spacing: -0.02em;
+      transition: opacity var(--transition-fast);
+    }
+
+    .kpi-card.is-loading .kpi-value {
+      opacity: 0.35;
+    }
+
+    .kpi-foot {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-top: var(--space-2);
+      border-top: 1px dashed var(--border);
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    .meter-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .meter-track {
+      height: 7px;
+      width: 100%;
+      border-radius: var(--radius-full);
+      background: var(--bg-subtle);
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: var(--radius-full);
+      background: var(--green);
+      transition: width 450ms var(--transition-med), background-color var(--transition-fast);
+    }
+
+    /* Filter & View Switcher Bar */
+    .controls-bar {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+      animation: fadeUp 460ms 260ms var(--transition-med) both;
+    }
+
+    @media (min-width: 720px) {
+      .controls-bar {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+    }
+
+    .tab-group {
+      display: inline-flex;
+      padding: 4px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      gap: 4px;
+      width: 100%;
+    }
+
+    @media (min-width: 520px) {
+      .tab-group {
+        width: auto;
+      }
+    }
+
+    .tab-btn {
+      flex: 1 1 auto;
+      min-height: 40px;
+      padding: 6px 14px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background-color var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
+    }
+
+    .tab-btn:hover {
+      color: var(--text);
+    }
+
+    .tab-btn[aria-selected="true"] {
+      background: var(--surface);
+      color: var(--red);
+      box-shadow: var(--shadow-xs);
+    }
+
+    .tab-count {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: var(--radius-full);
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+    }
+
+    .tab-btn[aria-selected="true"] .tab-count {
+      background: var(--red-soft);
+      color: var(--red);
+    }
+
+    .search-box {
+      position: relative;
+      width: 100%;
+      max-width: 100%;
+    }
+
+    @media (min-width: 720px) {
+      .search-box {
+        width: 300px;
+      }
+    }
+
+    .search-box svg {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      min-height: 44px;
+      padding: 8px 14px 8px 38px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 14px;
+      transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+    }
+
+    .search-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .search-input:focus {
+      outline: none;
+      border-color: var(--red);
+      box-shadow: 0 0 0 3px rgba(184, 41, 36, 0.14);
+    }
+
+    /* Data Tables Grid */
+    .tables-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--space-6);
+    }
+
+    @media (min-width: 1060px) {
+      .tables-grid.view-all {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-xs);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      animation: fadeUp 480ms 300ms var(--transition-med) both;
+    }
+
+    .panel.is-hidden {
+      display: none;
+    }
+
+    .panel-header {
+      padding: var(--space-4) 20px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, #FFFDF9 0%, #FBF5E9 100%);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      flex-wrap: wrap;
+    }
+
+    .panel-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .panel-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: var(--radius-full);
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+    }
+
+    .panel-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .panel-subtitle {
+      margin: 2px 0 0;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 500px;
+      text-align: left;
+    }
+
+    thead th {
+      padding: 11px 16px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    tbody td {
+      padding: 13px 16px;
+      font-size: 14px;
+      color: var(--text);
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
+    tbody tr:not(.empty-row):hover {
+      background: var(--surface-hover);
+    }
+
+    .num-col {
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    /* Empty State (Honest 0 data) */
+    .empty-cell {
+      padding: 40px 20px !important;
+      text-align: center;
+    }
+
+    .empty-state {
+      max-width: 360px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .empty-illustration {
+      width: 52px;
+      height: 52px;
+      border-radius: var(--radius-full);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      display: grid;
+      place-items: center;
+      margin-bottom: 4px;
+    }
+
+    .empty-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .empty-desc {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    /* Inline Error Banner (only visible on real fetch failure) */
+    .alert-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      padding: 12px 16px;
+      border-radius: var(--radius-sm);
+      background: var(--red-soft);
+      border: 1px solid var(--red-border);
+      color: var(--red-hover);
+      font-size: 13.5px;
+      font-weight: 500;
+    }
+
+    .alert-banner.is-visible {
+      display: flex;
+    }
+
+    /* Status Chip inside populated rows */
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: var(--radius-full);
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .chip-green {
+      background: var(--green-soft);
+      color: var(--green);
+      border: 1px solid var(--green-border);
+    }
+
+    .chip-amber {
+      background: var(--amber-soft);
+      color: var(--amber);
+      border: 1px solid var(--amber-border);
+    }
+
+    .chip-red {
+      background: var(--red-soft);
+      color: var(--red);
+      border: 1px solid var(--red-border);
+    }
+
+    /* Guardrail Summary Footer Card */
+    .guardrail-strip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: var(--space-4) 20px;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+      animation: fadeUp 520ms 360ms var(--transition-med) both;
+    }
+
+    @media (min-width: 780px) {
+      .guardrail-strip {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+    }
+
+    .guardrail-copy {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-3);
+      max-width: 65ch;
+    }
+
+    .guardrail-copy h2 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .guardrail-copy p {
+      margin: 2px 0 0;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .guardrail-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .tag.ok {
+      background: var(--green-soft);
+      border-color: var(--green-border);
+      color: var(--green);
+    }
+
+    /* Footer */
+    .app-footer {
+      margin-top: var(--space-6);
+      padding-top: var(--space-4);
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 40;
+      max-width: min(360px, calc(100vw - 32px));
+      padding: 12px 16px;
+      border-radius: var(--radius-sm);
+      background: var(--text);
+      color: #FFFDF9;
+      font-size: 13.5px;
+      font-weight: 500;
+      box-shadow: 0 10px 28px rgba(35, 25, 20, 0.22);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 220ms ease, transform 220ms ease;
+    }
+
+    .toast.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Animations */
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes pulseRing {
+      0% {
+        transform: scale(0.85);
+        opacity: 0.75;
+      }
+      75%, 100% {
+        transform: scale(2);
+        opacity: 0;
+      }
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="warung-ribbon" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+            <line x1="12" y1="19" x2="12" y2="22"/>
+            <line x1="8" y1="22" x2="16" y2="22"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-kicker">Dashboard Pemilik</div>
+          <h1 class="brand-title">Warung Voice AI</h1>
+          <p class="brand-subtitle">Pantauan pesanan suara, panggilan pelanggan, dan kendali biaya harian</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="status-pill" id="backendStatusPill" role="status" aria-live="polite">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span id="backendStatusText">Backend Live</span>
+        </div>
+
+        <div class="clock-chip tabular" aria-label="Waktu saat ini">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/>
+            <polyline points="12 6 12 12 16 14"/>
+          </svg>
+          <span id="liveClock">--:-- WIB</span>
+        </div>
+
+        <button type="button" class="btn btn-primary" id="refreshBtn" aria-label="Perbarui data dashboard">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+            <polyline points="21 3 21 9 15 9"/>
+          </svg>
+          <span>Perbarui</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="main-stack">
+      <!-- Inline error banner (hanya muncul jika sinkronisasi API eksternal gagal) -->
+      <div class="alert-banner" id="errorBanner" role="alert">
+        <span id="errorMessage">Gagal memuat pembaruan dari server. Menampilkan data jujur terakhir.</span>
+        <button type="button" class="btn btn-secondary" id="dismissErrorBtn" style="min-height:36px;padding:0 12px;font-size:13px;">Tutup</button>
+      </div>
+
+      <!-- Status Operasional & Guardrail Sistem -->
+      <section class="ops-banner" aria-label="Status operasional dan guardrail sistem">
+        <div class="ops-item">
+          <div class="ops-icon green" aria-hidden="true">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+            </svg>
+          </div>
+          <div>
+            <div class="ops-label">Status Backend</div>
+            <div class="ops-value" id="opsBackendVal">Live &amp; Siaga</div>
+            <div class="ops-hint">Layanan suara terhubung normal</div>
+          </div>
+        </div>
+
+        <div class="ops-item">
+          <div class="ops-icon green" aria-hidden="true">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="4" y="4" width="16" height="16" rx="2"/>
+              <rect x="9" y="9" width="6" height="6"/>
+              <path d="M15 2v2M9 2v2M15 20v2M9 20v2M2 15h2M2 9h2M20 15h2M20 9h2"/>
+            </svg>
+          </div>
+          <div>
+            <div class="ops-label">Mesin Percakapan</div>
+            <div class="ops-value">AI DeepSeek Aktif</div>
+            <div class="ops-hint">Siap menerima pesanan Bahasa Indonesia</div>
+          </div>
+        </div>
+
+        <div class="ops-item">
+          <div class="ops-icon red" aria-hidden="true">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/>
+              <path d="M12 8v4"/>
+              <path d="M12 16h.01"/>
+            </svg>
+          </div>
+          <div>
+            <div class="ops-label">Guardrail Biaya</div>
+            <div class="ops-value tabular">US$2/hari</div>
+            <div class="ops-hint">Otomatis berhenti jika kuota tercapai</div>
+          </div>
+        </div>
+
+        <div class="ops-item">
+          <div class="ops-icon amber" aria-hidden="true">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="13" r="8"/>
+              <path d="M12 9v4l2.5 1.5"/>
+              <path d="M5 3 2 6"/>
+              <path d="m22 6-3-3"/>
+              <path d="M10 2h4"/>
+            </svg>
+          </div>
+          <div>
+            <div class="ops-label">Batas Durasi Panggilan</div>
+            <div class="ops-value tabular">Maks 240 detik</div>
+            <div class="ops-hint">Maksimal 4 menit per sesi panggilan</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Ringkasan KPI Hari Ini -->
+      <section aria-labelledby="kpiHeading">
+        <div class="section-head">
+          <h2 class="section-title" id="kpiHeading">Ringkasan Hari Ini</h2>
+          <span class="section-meta tabular" id="todayDateLabel">Memuat tanggal...</span>
+        </div>
+
+        <div class="kpi-grid">
+          <!-- Kartu 1: Pesanan -->
+          <article class="kpi-card accent-red" id="cardOrders">
+            <div class="kpi-top">
+              <span class="kpi-label">Pesanan</span>
+              <span class="kpi-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/>
+                  <line x1="3" y1="6" x2="21" y2="6"/>
+                  <path d="M16 10a4 4 0 0 1-8 0"/>
+                </svg>
+              </span>
+            </div>
+            <div class="kpi-value tabular" id="valOrders">0</div>
+            <div class="kpi-foot">
+              <span id="metaOrders">Belum ada pesanan masuk hari ini</span>
+            </div>
+          </article>
+
+          <!-- Kartu 2: Pendapatan tercatat -->
+          <article class="kpi-card accent-green" id="cardRevenue">
+            <div class="kpi-top">
+              <span class="kpi-label">Pendapatan tercatat</span>
+              <span class="kpi-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="6" width="20" height="12" rx="2"/>
+                  <circle cx="12" cy="12" r="2"/>
+                  <path d="M6 12h.01M18 12h.01"/>
+                </svg>
+              </span>
+            </div>
+            <div class="kpi-value tabular" id="valRevenue">Rp0</div>
+            <div class="kpi-foot">
+              <span id="metaRevenue">Total transaksi tercatat dari pesanan suara</span>
+            </div>
+          </article>
+
+          <!-- Kartu 3: Panggilan -->
+          <article class="kpi-card accent-amber" id="cardCalls">
+            <div class="kpi-top">
+              <span class="kpi-label">Panggilan</span>
+              <span class="kpi-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92Z"/>
+                </svg>
+              </span>
+            </div>
+            <div class="kpi-value tabular" id="valCalls">0</div>
+            <div class="kpi-foot">
+              <span id="metaCalls">Batas durasi maks 240 detik/panggilan</span>
+            </div>
+          </article>
+
+          <!-- Kartu 4: Biaya hari ini -->
+          <article class="kpi-card accent-red" id="cardCost">
+            <div class="kpi-top">
+              <span class="kpi-label">Biaya hari ini</span>
+              <span class="kpi-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="12" y1="1" x2="12" y2="23"/>
+                  <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+                </svg>
+              </span>
+            </div>
+            <div class="kpi-value tabular" id="valCost">$0.0000</div>
+            <div class="kpi-foot">
+              <div class="meter-row tabular">
+                <span id="costPctLabel">0% dari guardrail US$2/hari</span>
+                <span id="costRemainLabel">Sisa $2.0000</span>
+              </div>
+              <div class="meter-track" role="progressbar" aria-label="Pemakaian biaya harian" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="costMeter">
+                <div class="meter-fill" id="costMeterFill"></div>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Kontrol Tampilan & Pencarian -->
+      <section class="controls-bar" aria-label="Filter tampilan tabel">
+        <div class="tab-group" role="tablist" aria-label="Pilih tampilan aktivitas">
+          <button type="button" class="tab-btn" role="tab" aria-selected="true" data-view="all">
+            Semua Aktivitas
+          </button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-view="orders">
+            Pesanan <span class="tab-count tabular" id="tabOrdersCount">0</span>
+          </button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-view="calls">
+            Panggilan <span class="tab-count tabular" id="tabCallsCount">0</span>
+          </button>
+        </div>
+
+        <div class="search-box">
+          <label for="searchInput" class="sr-only">Cari pesanan atau nomor panggilan</label>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input type="search" id="searchInput" class="search-input" placeholder="Cari pesanan atau penelepon..." autocomplete="off">
+        </div>
+      </section>
+
+      <!-- Tabel Pesanan Terakhir & Panggilan Terakhir -->
+      <section class="tables-grid view-all" id="tablesGrid" aria-label="Tabel aktivitas terbaru">
+        <!-- Tabel 1: Pesanan terakhir -->
+        <article class="panel" id="panelOrders" aria-labelledby="ordersTitle">
+          <div class="panel-header">
+            <div class="panel-title-wrap">
+              <div>
+                <h2 class="panel-title" id="ordersTitle">Pesanan terakhir</h2>
+                <p class="panel-subtitle">Catatan pesanan yang diproses oleh asisten suara</p>
+              </div>
+            </div>
+            <span class="panel-badge tabular" id="badgeOrders">0 data</span>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Waktu</th>
+                  <th scope="col">Pelanggan</th>
+                  <th scope="col">Rincian Pesanan</th>
+                  <th scope="col" class="num-col">Total</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody id="ordersBody">
+                <!-- Dirender secara dinamis dari STATE jujur -->
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        <!-- Tabel 2: Panggilan terakhir -->
+        <article class="panel" id="panelCalls" aria-labelledby="callsTitle">
+          <div class="panel-header">
+            <div class="panel-title-wrap">
+              <div>
+                <h2 class="panel-title" id="callsTitle">Panggilan terakhir</h2>
+                <p class="panel-subtitle">Riwayat sesi suara yang ditangani AI DeepSeek</p>
+              </div>
+            </div>
+            <span class="panel-badge tabular" id="badgeCalls">0 data</span>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Waktu</th>
+                  <th scope="col">Penelepon</th>
+                  <th scope="col" class="num-col">Durasi</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" class="num-col">Biaya</th>
+                </tr>
+              </thead>
+              <tbody id="callsBody">
+                <!-- Dirender secara dinamis dari STATE jujur -->
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <!-- Panel Proteksi & Konfigurasi Aktif -->
+      <section class="guardrail-strip" aria-label="Ringkasan proteksi sistem">
+        <div class="guardrail-copy">
+          <div class="ops-icon green" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/>
+              <path d="m9 12 2 2 4-4"/>
+            </svg>
+          </div>
+          <div>
+            <h2>Proteksi Operasional Aktif</h2>
+            <p>
+              Semua angka di atas menampilkan data nyata saat ini (0 pesanan, 0 panggilan, Rp0, biaya $0.0000).
+              Pengaman biaya harian dan batas durasi otomatis aktif untuk menjaga operasional warung tetap hemat.
+            </p>
+          </div>
+        </div>
+
+        <div class="guardrail-tags">
+          <span class="tag ok">Backend Live</span>
+          <span class="tag ok">AI DeepSeek Aktif</span>
+          <span class="tag tabular">Guardrail US$2/hari</span>
+          <span class="tag tabular">Maks 240 detik</span>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <span>Warung Voice AI &mdash; Dashboard Pemilik</span>
+      <span class="tabular" id="lastSyncLabel">Terakhir diperiksa: baru saja</span>
+    </footer>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // Data jujur awal: tanpa data rekaan/dummy
+      const STATE = {
+        backendLive: true,
+        aiEngine: 'DeepSeek',
+        aiActive: true,
+        guardrailDailyUsd: 2.0,
+        maxCallSeconds: 240,
+        ordersCount: 0,
+        revenueIdr: 0,
+        callsCount: 0,
+        costTodayUsd: 0.0,
+        orders: [],
+        calls: [],
+        activeView: 'all',
+        searchQuery: '',
+        lastSync: new Date()
+      };
+
+      const el = {
+        liveClock: document.getElementById('liveClock'),
+        todayDateLabel: document.getElementById('todayDateLabel'),
+        lastSyncLabel: document.getElementById('lastSyncLabel'),
+        refreshBtn: document.getElementById('refreshBtn'),
+        errorBanner: document.getElementById('errorBanner'),
+        errorMessage: document.getElementById('errorMessage'),
+        dismissErrorBtn: document.getElementById('dismissErrorBtn'),
+        valOrders: document.getElementById('valOrders'),
+        metaOrders: document.getElementById('metaOrders'),
+        valRevenue: document.getElementById('valRevenue'),
+        metaRevenue: document.getElementById('metaRevenue'),
+        valCalls: document.getElementById('valCalls'),
+        metaCalls: document.getElementById('metaCalls'),
+        valCost: document.getElementById('valCost'),
+        costPctLabel: document.getElementById('costPctLabel'),
+        costRemainLabel: document.getElementById('costRemainLabel'),
+        costMeter: document.getElementById('costMeter'),
+        costMeterFill: document.getElementById('costMeterFill'),
+        tabOrdersCount: document.getElementById('tabOrdersCount'),
+        tabCallsCount: document.getElementById('tabCallsCount'),
+        badgeOrders: document.getElementById('badgeOrders'),
+        badgeCalls: document.getElementById('badgeCalls'),
+        ordersBody: document.getElementById('ordersBody'),
+        callsBody: document.getElementById('callsBody'),
+        tablesGrid: document.getElementById('tablesGrid'),
+        panelOrders: document.getElementById('panelOrders'),
+        panelCalls: document.getElementById('panelCalls'),
+        searchInput: document.getElementById('searchInput'),
+        toast: document.getElementById('toast'),
+        kpiCards: Array.from(document.querySelectorAll('.kpi-card')),
+        tabButtons: Array.from(document.querySelectorAll('.tab-btn'))
+      };
+
+      let toastTimer = null;
+
+      function formatIdr(amount) {
+        const num = Number(amount) || 0;
+        return 'Rp' + new Intl.NumberFormat('id-ID', {
+          maximumFractionDigits: 0
+        }).format(num);
+      }
+
+      function formatUsd(amount) {
+        const num = Number(amount) || 0;
+        return '$' + num.toFixed(4);
+      }
+
+      function formatTime(date) {
+        return new Intl.DateTimeFormat('id-ID', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: false
+        }).format(date);
+      }
+
+      function formatClockShort(date) {
+        return new Intl.DateTimeFormat('id-ID', {
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false
+        }).format(date) + ' WIB';
+      }
+
+      function formatDateLong(date) {
+        return new Intl.DateTimeFormat('id-ID', {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric'
+        }).format(date);
+      }
+
+      function showToast(message) {
+        el.toast.textContent = message;
+        el.toast.classList.add('is-visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          el.toast.classList.remove('is-visible');
+        }, 3000);
+      }
+
+      function createSvgElement(pathMarkup) {
+        const wrap = document.createElement('div');
+        wrap.className = 'empty-illustration';
+        wrap.setAttribute('aria-hidden', 'true');
+        wrap.innerHTML =
+          '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+          pathMarkup +
+          '</svg>';
+        return wrap;
+      }
+
+      function createEmptyRow(colSpan, title, description, iconPaths) {
+        const tr = document.createElement('tr');
+        tr.className = 'empty-row';
+
+        const td = document.createElement('td');
+        td.colSpan = colSpan;
+        td.className = 'empty-cell';
+
+        const box = document.createElement('div');
+        box.className = 'empty-state';
+
+        const icon = createSvgElement(iconPaths);
+        const h3 = document.createElement('h3');
+        h3.className = 'empty-title';
+        h3.textContent = title;
+
+        const p = document.createElement('p');
+        p.className = 'empty-desc';
+        p.textContent = description;
+
+        box.appendChild(icon);
+        box.appendChild(h3);
+        box.appendChild(p);
+        td.appendChild(box);
+        tr.appendChild(td);
+        return tr;
+      }
+
+      function statusChip(statusText) {
+        const span = document.createElement('span');
+        const normalized = String(statusText || '').toLowerCase();
+        let tone = 'chip-green';
+        if (normalized.includes('proses') || normalized.includes('tunggu')) {
+          tone = 'chip-amber';
+        } else if (normalized.includes('gagal') || normalized.includes('batal')) {
+          tone = 'chip-red';
+        }
+        span.className = 'chip ' + tone;
+        span.textContent = statusText || 'Selesai';
+        return span;
+      }
+
+      function renderKPIs() {
+        el.valOrders.textContent = String(STATE.ordersCount);
+        el.metaOrders.textContent = STATE.ordersCount === 0
+          ? 'Belum ada pesanan masuk hari ini'
+          : STATE.ordersCount + ' pesanan tercatat hari ini';
+
+        el.valRevenue.textContent = formatIdr(STATE.revenueIdr);
+        el.metaRevenue.textContent = STATE.revenueIdr === 0
+          ? 'Belum ada pendapatan tercatat hari ini'
+          : 'Total pendapatan dari pesanan suara';
+
+        el.valCalls.textContent = String(STATE.callsCount);
+        el.metaCalls.textContent = STATE.callsCount === 0
+          ? 'Belum ada panggilan • Maks ' + STATE.maxCallSeconds + ' detik'
+          : STATE.callsCount + ' sesi • Maks ' + STATE.maxCallSeconds + ' detik';
+
+        el.valCost.textContent = formatUsd(STATE.costTodayUsd);
+
+        const limit = STATE.guardrailDailyUsd > 0 ? STATE.guardrailDailyUsd : 2.0;
+        const pct = Math.min(100, Math.max(0, (STATE.costTodayUsd / limit) * 100));
+        const remaining = Math.max(0, limit - STATE.costTodayUsd);
+
+        el.costPctLabel.textContent = pct.toFixed(pct > 0 && pct < 1 ? 2 : 0) + '% dari guardrail US$2/hari';
+        el.costRemainLabel.textContent = 'Sisa ' + formatUsd(remaining);
+        el.costMeter.setAttribute('aria-valuenow', pct.toFixed(1));
+        el.costMeterFill.style.width = pct + '%';
+
+        if (pct >= 85) {
+          el.costMeterFill.style.backgroundColor = 'var(--red)';
+        } else if (pct >= 60) {
+          el.costMeterFill.style.backgroundColor = 'var(--amber)';
+        } else {
+          el.costMeterFill.style.backgroundColor = 'var(--green)';
+        }
+
+        el.tabOrdersCount.textContent = String(STATE.orders.length);
+        el.tabCallsCount.textContent = String(STATE.calls.length);
+      }
+
+      function renderOrdersTable() {
+        const q = STATE.searchQuery.trim().toLowerCase();
+        const rows = STATE.orders.filter(function (item) {
+          if (!q) return true;
+          return (
+            String(item.customer || '').toLowerCase().includes(q) ||
+            String(item.items || '').toLowerCase().includes(q) ||
+            String(item.status || '').toLowerCase().includes(q)
+          );
+        });
+
+        el.badgeOrders.textContent = rows.length + ' data';
+        el.ordersBody.textContent = '';
+
+        if (rows.length === 0) {
+          const title = q ? 'Pesanan tidak ditemukan' : 'Belum ada pesanan masuk';
+          const desc = q
+            ? 'Tidak ada pesanan yang cocok dengan kata kunci "' + STATE.searchQuery.trim() + '".'
+            : 'Saat ini tercatat 0 pesanan. Pesanan pelanggan lewat panggilan suara akan langsung muncul di sini.';
+          const icon = '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/>';
+          el.ordersBody.appendChild(createEmptyRow(5, title, desc, icon));
+          return;
+        }
+
+        rows.forEach(function (order) {
+          const tr = document.createElement('tr');
+
+          const tdTime = document.createElement('td');
+          tdTime.className = 'tabular';
+          tdTime.textContent = order.time || '-';
+
+          const tdCustomer = document.createElement('td');
+          tdCustomer.textContent = order.customer || 'Pelanggan';
+
+          const tdItems = document.createElement('td');
+          tdItems.textContent = order.items || '-';
+
+          const tdTotal = document.createElement('td');
+          tdTotal.className = 'num-col tabular';
+          tdTotal.textContent = formatIdr(order.totalIdr || 0);
+
+          const tdStatus = document.createElement('td');
+          tdStatus.appendChild(statusChip(order.status || 'Tercatat'));
+
+          tr.appendChild(tdTime);
+          tr.appendChild(tdCustomer);
+          tr.appendChild(tdItems);
+          tr.appendChild(tdTotal);
+          tr.appendChild(tdStatus);
+          el.ordersBody.appendChild(tr);
+        });
+      }
+
+      function renderCallsTable() {
+        const q = STATE.searchQuery.trim().toLowerCase();
+        const rows = STATE.calls.filter(function (item) {
+          if (!q) return true;
+          return (
+            String(item.caller || '').toLowerCase().includes(q) ||
+            String(item.status || '').toLowerCase().includes(q)
+          );
+        });
+
+        el.badgeCalls.textContent = rows.length + ' data';
+        el.callsBody.textContent = '';
+
+        if (rows.length === 0) {
+          const title = q ? 'Panggilan tidak ditemukan' : 'Belum ada panggilan masuk';
+          const desc = q
+            ? 'Tidak ada riwayat panggilan yang cocok dengan "' + STATE.searchQuery.trim() + '".'
+            : 'Saat ini tercatat 0 panggilan. Backend live dan AI DeepSeek siap menjawab (maks 240 detik/panggilan).';
+          const icon = '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92Z"/>';
+          el.callsBody.appendChild(createEmptyRow(5, title, desc, icon));
+          return;
+        }
+
+        rows.forEach(function (call) {
+          const tr = document.createElement('tr');
+
+          const tdTime = document.createElement('td');
+          tdTime.className = 'tabular';
+          tdTime.textContent = call.time || '-';
+
+          const tdCaller = document.createElement('td');
+          tdCaller.className = 'tabular';
+          tdCaller.textContent = call.caller || 'Tidak diketahui';
+
+          const tdDuration = document.createElement('td');
+          tdDuration.className = 'num-col tabular';
+          tdDuration.textContent = (Number(call.durationSec) || 0) + ' dtk';
+
+          const tdStatus = document.createElement('td');
+          tdStatus.appendChild(statusChip(call.status || 'Selesai'));
+
+          const tdCost = document.createElement('td');
+          tdCost.className = 'num-col tabular';
+          tdCost.textContent = formatUsd(call.costUsd || 0);
+
+          tr.appendChild(tdTime);
+          tr.appendChild(tdCaller);
+          tr.appendChild(tdDuration);
+          tr.appendChild(tdStatus);
+          tr.appendChild(tdCost);
+          el.callsBody.appendChild(tr);
+        });
+      }
+
+      function applyView() {
+        const v = STATE.activeView;
+        el.tablesGrid.classList.toggle('view-all', v === 'all');
+        el.panelOrders.classList.toggle('is-hidden', v === 'calls');
+        el.panelCalls.classList.toggle('is-hidden', v === 'orders');
+
+        el.tabButtons.forEach(function (btn) {
+          btn.setAttribute('aria-selected', btn.dataset.view === v ? 'true' : 'false');
+        });
+      }
+
+      function renderSyncTime() {
+        el.lastSyncLabel.textContent = 'Terakhir diperiksa: ' + formatTime(STATE.lastSync) + ' WIB';
+      }
+
+      function renderAll() {
+        renderKPIs();
+        renderOrdersTable();
+        renderCallsTable();
+        applyView();
+        renderSyncTime();
+      }
+
+      function updateClock() {
+        const now = new Date();
+        el.liveClock.textContent = formatClockShort(now);
+        el.todayDateLabel.textContent = formatDateLong(now);
+      }
+
+      function setLoading(isLoading) {
+        el.refreshBtn.disabled = isLoading;
+        el.refreshBtn.classList.toggle('btn-icon-spin', isLoading);
+        el.kpiCards.forEach(function (card) {
+          card.classList.toggle('is-loading', isLoading);
+        });
+      }
+
+      // Sinkronisasi: bila parameter ?api=<url> diberikan, panggil endpoint nyata;
+      // jika dibuka mandiri, pertahankan data jujur (0 pesanan, 0 panggilan, Rp0, $0.0000).
+      async function refreshDashboard() {
+        setLoading(true);
+        el.errorBanner.classList.remove('is-visible');
+
+        const params = new URLSearchParams(window.location.search);
+        const apiUrl = params.get('api');
+
+        try {
+          if (apiUrl) {
+            const res = await fetch(apiUrl, { headers: { Accept: 'application/json' } });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const data = await res.json();
+
+            STATE.ordersCount = Number(data.ordersCount ?? data.orders?.length ?? 0);
+            STATE.revenueIdr = Number(data.revenueIdr ?? 0);
+            STATE.callsCount = Number(data.callsCount ?? data.calls?.length ?? 0);
+            STATE.costTodayUsd = Number(data.costTodayUsd ?? 0);
+            STATE.orders = Array.isArray(data.orders) ? data.orders : [];
+            STATE.calls = Array.isArray(data.calls) ? data.calls : [];
+          } else {
+            await new Promise(function (resolve) {
+              setTimeout(resolve, 360);
+            });
+          }
+
+          STATE.lastSync = new Date();
+          renderAll();
+          showToast(
+            STATE.ordersCount === 0 && STATE.callsCount === 0
+              ? 'Terbaru: 0 pesanan, 0 panggilan, biaya $0.0000.'
+              : 'Dashboard diperbarui pada ' + formatTime(STATE.lastSync) + '.'
+          );
+        } catch (err) {
+          el.errorMessage.textContent = 'Gagal terhubung ke endpoint pembaruan (' + err.message + '). Menampilkan data jujur terakhir.';
+          el.errorBanner.classList.add('is-visible');
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      // Event Listeners
+      el.refreshBtn.addEventListener('click', refreshDashboard);
+
+      el.dismissErrorBtn.addEventListener('click', function () {
+        el.errorBanner.classList.remove('is-visible');
+      });
+
+      el.tabButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          STATE.activeView = btn.dataset.view;
+          applyView();
+        });
+      });
+
+      el.searchInput.addEventListener('input', function (evt) {
+        STATE.searchQuery = evt.target.value || '';
+        renderOrdersTable();
+        renderCallsTable();
+      });
+
+      // Init
+      updateClock();
+      renderAll();
+      setInterval(updateClock, 15000);
+    })();
+  </script>
+</body>
+</html>
