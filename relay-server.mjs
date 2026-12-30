@@ -254,6 +254,9 @@ const server = http.createServer((req, res) => {
     } else if (url.pathname === '/dashboard') {
       try { const html = fs.readFileSync(path.join(here, 'dashboard.html'), 'utf8'); res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(html); }
       catch { res.writeHead(500, { 'Content-Type': 'text/plain' }); res.end('dashboard.html belum ada'); }
+    } else if (url.pathname === '/simulator') {
+      try { const html=fs.readFileSync(path.join(here,'simulator.html'),'utf8'); res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}); res.end(html); }
+      catch { res.writeHead(500,{'Content-Type':'text/plain'}); res.end('simulator.html belum ada'); }
     } else if (url.pathname === '/menu') {
       res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(MENU));
     } else if (url.pathname === '/shop') {

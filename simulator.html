@@ -1,0 +1,2332 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Simulasi Telepon Interaktif Warung Voice AI — uji alur pemesanan suara Bahasa Indonesia, hitung total otomatis, dan konfirmasi tanpa perlu nomor telepon.">
+  <title>Warung Voice AI — Simulasi Telepon Interaktif</title>
+  <style>
+    :root {
+      /* Palet Warna Warung Nusantara: Krem Hangat, Merah Sambal, Hijau Daun */
+      --bg: #FAF5EB;
+      --bg-subtle: #F2E8D5;
+      --surface: #FFFDF9;
+      --surface-hover: #FCF7ED;
+      --border: #E5D8C1;
+      --border-strong: #D0BEA0;
+
+      --text: #231914;
+      --text-secondary: #4D3E33;
+      --text-muted: #665547;
+
+      --red: #B82924;
+      --red-hover: #961F1B;
+      --red-soft: #FDECEB;
+      --red-border: #F2C4C1;
+
+      --green: #1D6A44;
+      --green-hover: #155133;
+      --green-soft: #E6F4EC;
+      --green-border: #B8DFC9;
+
+      --amber: #8E520E;
+      --amber-soft: #FDF3DF;
+      --amber-border: #E8C98F;
+
+      /* Spacing Scale (4/8px grid) */
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-6: 24px;
+      --space-8: 32px;
+
+      /* Radius (2 tiers + full) */
+      --radius-sm: 8px;
+      --radius-lg: 14px;
+      --radius-full: 9999px;
+
+      /* Typography */
+      --font-display: ui-serif, Georgia, Cambria, "Times New Roman", serif;
+      --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+      /* Subtle warm shadow */
+      --shadow-xs: 0 1px 2px rgba(35, 25, 20, 0.05);
+      --shadow-sm: 0 4px 16px rgba(35, 25, 20, 0.06);
+      --transition-fast: 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      font-size: 16px;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.5;
+      color: var(--text);
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(circle at 8% 0%, rgba(184, 41, 36, 0.05) 0%, transparent 40%),
+        radial-gradient(circle at 92% 4%, rgba(29, 106, 68, 0.055) 0%, transparent 38%);
+      overflow-x: hidden;
+    }
+
+    .warung-ribbon {
+      height: 5px;
+      width: 100%;
+      background: linear-gradient(
+        90deg,
+        var(--red) 0%,
+        var(--red) 46%,
+        #D79A2B 46%,
+        #D79A2B 54%,
+        var(--green) 54%,
+        var(--green) 100%
+      );
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--red);
+      outline-offset: 2px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Layout Shell */
+    .app-shell {
+      width: 100%;
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: var(--space-4) var(--space-4) var(--space-8);
+    }
+
+    @media (min-width: 768px) {
+      .app-shell {
+        padding: var(--space-6) var(--space-6) 48px;
+      }
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
+      padding-bottom: var(--space-4);
+      border-bottom: 1px solid var(--border);
+    }
+
+    @media (min-width: 900px) {
+      .topbar {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      min-width: 0;
+    }
+
+    .brand-mark {
+      flex: 0 0 48px;
+      width: 48px;
+      height: 48px;
+      border-radius: var(--radius-lg);
+      background: var(--red);
+      color: #FFFDF9;
+      display: grid;
+      place-items: center;
+      box-shadow: var(--shadow-xs);
+    }
+
+    .brand-text {
+      min-width: 0;
+    }
+
+    .brand-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--red);
+      margin-bottom: 2px;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(22px, 3vw, 28px);
+      line-height: 1.2;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .brand-subtitle {
+      margin: 2px 0 0;
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    .topbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2);
+    }
+
+    /* Notice Banner */
+    .judge-banner {
+      margin-top: var(--space-4);
+      padding: var(--space-3) var(--space-4);
+      border-radius: var(--radius-lg);
+      background: var(--amber-soft);
+      border: 1px solid var(--amber-border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+
+    .judge-banner-text {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-2);
+      flex: 1 1 320px;
+    }
+
+    .judge-banner-text svg {
+      flex: 0 0 auto;
+      margin-top: 2px;
+      color: var(--amber);
+    }
+
+    .judge-banner strong {
+      color: var(--text);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 0 16px;
+      border-radius: var(--radius-sm);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), transform var(--transition-fast);
+      white-space: nowrap;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--red);
+      color: #FFFDF9;
+      border-color: var(--red);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--red-hover);
+      border-color: var(--red-hover);
+    }
+
+    .btn-green {
+      background: var(--green);
+      color: #FFFDF9;
+      border-color: var(--green);
+    }
+
+    .btn-green:hover:not(:disabled) {
+      background: var(--green-hover);
+      border-color: var(--green-hover);
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--bg-subtle);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-secondary);
+      border-color: var(--border);
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .btn-sm {
+      min-height: 44px;
+      padding: 0 12px;
+      font-size: 13px;
+    }
+
+    /* Main Workspace Grid */
+    .workspace-grid {
+      margin-top: var(--space-6);
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--space-6);
+      align-items: start;
+    }
+
+    @media (min-width: 980px) {
+      .workspace-grid {
+        grid-template-columns: minmax(0, 1.35fr) minmax(340px, 0.95fr);
+      }
+    }
+
+    /* Panel Surface */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+
+    /* Phone Simulator Header */
+    .phone-header {
+      padding: var(--space-4);
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+    }
+
+    .caller-id {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      min-width: 0;
+    }
+
+    .avatar-ring {
+      position: relative;
+      width: 46px;
+      height: 46px;
+      border-radius: var(--radius-full);
+      background: var(--green);
+      color: #FFFDF9;
+      display: grid;
+      place-items: center;
+      flex: 0 0 auto;
+    }
+
+    .avatar-ring.is-idle {
+      background: var(--text-muted);
+    }
+
+    .avatar-ring.is-speaking::after {
+      content: "";
+      position: absolute;
+      inset: -5px;
+      border-radius: var(--radius-full);
+      border: 2px solid var(--green);
+      animation: speakPulse 1.4s ease-out infinite;
+    }
+
+    .caller-name {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.25;
+    }
+
+    .caller-meta {
+      margin: 2px 0 0;
+      font-size: 13px;
+      color: var(--text-muted);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: var(--radius-full);
+      background: var(--text-muted);
+    }
+
+    .status-dot.is-live {
+      background: var(--green);
+    }
+
+    .status-dot.is-ended {
+      background: var(--red);
+    }
+
+    .phone-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2);
+    }
+
+    /* Guardrail Strip */
+    .guardrail-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1px;
+      background: var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .guardrail-cell {
+      background: var(--surface);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .guardrail-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .guardrail-val {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    /* Chat Area */
+    .chat-stream {
+      height: 410px;
+      overflow-y: auto;
+      padding: var(--space-4);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+      background:
+        linear-gradient(180deg, rgba(250, 245, 235, 0.55) 0%, rgba(255, 253, 249, 0.95) 100%);
+      scroll-behavior: smooth;
+    }
+
+    @media (max-width: 640px) {
+      .chat-stream {
+        height: 360px;
+      }
+    }
+
+    .chat-empty {
+      margin: auto;
+      text-align: center;
+      max-width: 360px;
+      padding: var(--space-6) var(--space-4);
+    }
+
+    .chat-empty-icon {
+      width: 56px;
+      height: 56px;
+      margin: 0 auto var(--space-3);
+      border-radius: var(--radius-full);
+      background: var(--green-soft);
+      border: 1px solid var(--green-border);
+      color: var(--green);
+      display: grid;
+      place-items: center;
+    }
+
+    .chat-empty h2 {
+      margin: 0 0 6px;
+      font-family: var(--font-display);
+      font-size: 20px;
+      color: var(--text);
+    }
+
+    .chat-empty p {
+      margin: 0 0 var(--space-4);
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    .msg-row {
+      display: flex;
+      flex-direction: column;
+      max-width: 86%;
+      animation: fadeSlide 200ms ease-out both;
+    }
+
+    .msg-row.is-ai {
+      align-self: flex-start;
+    }
+
+    .msg-row.is-user {
+      align-self: flex-end;
+      align-items: flex-end;
+    }
+
+    .msg-row.is-system {
+      align-self: center;
+      max-width: 95%;
+    }
+
+    .msg-meta {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .msg-bubble {
+      padding: 11px 14px;
+      border-radius: var(--radius-lg);
+      font-size: 14.5px;
+      line-height: 1.5;
+      white-space: pre-line;
+      word-break: break-word;
+    }
+
+    .msg-row.is-ai .msg-bubble {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top-left-radius: 4px;
+      color: var(--text);
+    }
+
+    .msg-row.is-user .msg-bubble {
+      background: var(--green);
+      border: 1px solid var(--green);
+      border-top-right-radius: 4px;
+      color: #FFFDF9;
+    }
+
+    .msg-row.is-system .msg-bubble {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 13px;
+      padding: 7px 14px;
+      border-radius: var(--radius-full);
+      text-align: center;
+    }
+
+    .msg-bubble.is-confirmed {
+      background: var(--green-soft);
+      border: 1px solid var(--green-border);
+      color: var(--text);
+    }
+
+    .typing-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 2px;
+    }
+
+    .typing-dots span {
+      width: 7px;
+      height: 7px;
+      border-radius: var(--radius-full);
+      background: var(--green);
+      animation: bounceDot 1s infinite ease-in-out;
+    }
+
+    .typing-dots span:nth-child(2) { animation-delay: 0.16s; }
+    .typing-dots span:nth-child(3) { animation-delay: 0.32s; }
+
+    /* Quick Prompt Chips */
+    .quick-prompts {
+      padding: var(--space-3) var(--space-4);
+      border-top: 1px solid var(--border);
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+    }
+
+    .quick-prompts-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .chip-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+    }
+
+    .prompt-chip {
+      min-height: 36px;
+      padding: 6px 12px;
+      border-radius: var(--radius-full);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+    }
+
+    .prompt-chip:hover:not(:disabled) {
+      background: var(--red-soft);
+      border-color: var(--red-border);
+      color: var(--red);
+    }
+
+    .prompt-chip:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* Composer */
+    .composer {
+      padding: var(--space-3) var(--space-4) var(--space-4);
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .composer-error {
+      display: none;
+      margin-bottom: var(--space-2);
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--red-soft);
+      border: 1px solid var(--red-border);
+      color: var(--red);
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .composer-error.is-visible {
+      display: block;
+    }
+
+    .composer-form {
+      display: flex;
+      gap: var(--space-2);
+      align-items: stretch;
+    }
+
+    .composer-input {
+      flex: 1 1 auto;
+      min-width: 0;
+      min-height: 44px;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 14.5px;
+    }
+
+    .composer-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .composer-input:disabled {
+      background: var(--bg);
+      cursor: not-allowed;
+    }
+
+    .composer-tools {
+      margin-top: var(--space-2);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    .toggle-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      min-height: 32px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .toggle-inline input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--green);
+      cursor: pointer;
+    }
+
+    /* Right Column: Order & Menu */
+    .side-stack {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-6);
+    }
+
+    .panel-head {
+      padding: var(--space-4);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+    }
+
+    .panel-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .panel-body {
+      padding: var(--space-4);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-full);
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+
+    .badge-neutral {
+      background: var(--bg-subtle);
+      border-color: var(--border);
+      color: var(--text-secondary);
+    }
+
+    .badge-amber {
+      background: var(--amber-soft);
+      border-color: var(--amber-border);
+      color: var(--amber);
+    }
+
+    .badge-green {
+      background: var(--green-soft);
+      border-color: var(--green-border);
+      color: var(--green);
+    }
+
+    .badge-red {
+      background: var(--red-soft);
+      border-color: var(--red-border);
+      color: var(--red);
+    }
+
+    /* Cart Receipt */
+    .cart-empty {
+      padding: var(--space-4) var(--space-2);
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    .cart-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+    }
+
+    .cart-item {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      align-items: center;
+      gap: var(--space-3);
+      padding: 10px 0;
+      border-bottom: 1px dashed var(--border);
+    }
+
+    .cart-item:last-child {
+      border-bottom: 0;
+    }
+
+    .cart-item-name {
+      font-weight: 600;
+      color: var(--text);
+      font-size: 14.5px;
+    }
+
+    .cart-item-unit {
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    .qty-stepper {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    .qty-btn {
+      width: 34px;
+      height: 34px;
+      border: 0;
+      background: transparent;
+      color: var(--text);
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+
+    .qty-btn:hover:not(:disabled) {
+      background: var(--bg-subtle);
+      color: var(--red);
+    }
+
+    .qty-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .qty-count {
+      min-width: 28px;
+      text-align: center;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .cart-subtotal {
+      font-weight: 700;
+      color: var(--text);
+      text-align: right;
+      min-width: 84px;
+      font-size: 14.5px;
+    }
+
+    .cart-total-box {
+      margin-top: var(--space-4);
+      padding-top: var(--space-3);
+      border-top: 2px solid var(--border-strong);
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-3);
+    }
+
+    .cart-total-label {
+      font-size: 14px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary);
+    }
+
+    .cart-total-value {
+      font-family: var(--font-display);
+      font-size: 26px;
+      font-weight: 700;
+      color: var(--red);
+    }
+
+    .cart-actions {
+      margin-top: var(--space-4);
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: var(--space-2);
+    }
+
+    .confirmed-receipt {
+      margin-top: var(--space-4);
+      padding: var(--space-3) var(--space-4);
+      border-radius: var(--radius-sm);
+      background: var(--green-soft);
+      border: 1px solid var(--green-border);
+      color: var(--text);
+      font-size: 13.5px;
+      display: none;
+    }
+
+    .confirmed-receipt.is-visible {
+      display: block;
+    }
+
+    .confirmed-receipt-title {
+      font-weight: 700;
+      color: var(--green);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    /* Menu Grid */
+    .menu-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
+      gap: var(--space-2);
+    }
+
+    .menu-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 4px;
+      min-height: 76px;
+      padding: 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-family: inherit;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
+    }
+
+    .menu-btn:hover {
+      background: var(--surface-hover);
+      border-color: var(--red);
+    }
+
+    .menu-btn:active {
+      transform: translateY(1px);
+    }
+
+    .menu-btn-top {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .menu-name {
+      font-weight: 700;
+      font-size: 14.5px;
+      color: var(--text);
+    }
+
+    .menu-add-tag {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--green);
+      background: var(--green-soft);
+      border: 1px solid var(--green-border);
+      padding: 2px 7px;
+      border-radius: var(--radius-full);
+    }
+
+    .menu-price {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--red);
+    }
+
+    .menu-alias {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Recorded Orders History */
+    .history-section {
+      margin-top: var(--space-6);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    th, td {
+      padding: 12px 16px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    th {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      background: var(--bg);
+    }
+
+    tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .num-col {
+      text-align: right;
+    }
+
+    .footer {
+      margin-top: var(--space-8);
+      padding-top: var(--space-4);
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .footer a {
+      color: var(--red);
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .footer a:hover {
+      text-decoration: underline;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 50;
+      max-width: calc(100vw - 40px);
+      padding: 12px 16px;
+      border-radius: var(--radius-sm);
+      background: var(--text);
+      color: #FFFDF9;
+      font-size: 14px;
+      font-weight: 500;
+      box-shadow: var(--shadow-sm);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 200ms ease, transform 200ms ease;
+    }
+
+    .toast.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @keyframes speakPulse {
+      0% { transform: scale(0.95); opacity: 0.75; }
+      100% { transform: scale(1.22); opacity: 0; }
+    }
+
+    @keyframes bounceDot {
+      0%, 80%, 100% { transform: translateY(0); opacity: 0.45; }
+      40% { transform: translateY(-4px); opacity: 1; }
+    }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="warung-ribbon" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92Z"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-kicker">Simulasi Telepon Tanpa Nomor • Judge Sandbox</div>
+          <h1 class="brand-title">Warung Voice AI</h1>
+          <p class="brand-subtitle">Uji pemesanan Bahasa Indonesia, kalkulasi harga deterministik, dan konfirmasi otomatis.</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <a class="btn btn-secondary" href="https://warung-voice-ai-kcyunmj3-bold-maple-12.cloady.io/dashboard" target="_blank" rel="noopener noreferrer">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>
+          </svg>
+          Live Dashboard
+        </a>
+        <a class="btn btn-ghost" href="https://github.com/ayub222/warung-voice-ai" target="_blank" rel="noopener noreferrer">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.4 5.4 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/>
+            <path d="M9 18c-4.51 2-5-2-7-2"/>
+          </svg>
+          GitHub Repo
+        </a>
+      </div>
+    </header>
+
+    <section class="judge-banner" aria-label="Status nomor telepon dan panduan juri">
+      <div class="judge-banner-text">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
+        </svg>
+        <div>
+          <strong>Status Jujur:</strong> Backend ConversationRelay &amp; dashboard sudah live, sedangkan nomor telepon Twilio sedang menunggu persetujuan kredit promo. Juri dapat mencoba alur lengkap telepon &amp; pesanan langsung di simulator ini (100% mandiri, tanpa nomor).
+        </div>
+      </div>
+      <span class="badge badge-amber">Nomor Twilio: Menunggu Promo</span>
+    </section>
+
+    <main class="workspace-grid">
+      <!-- Left Column: Phone Call Simulator -->
+      <section class="panel" aria-labelledby="simHeading">
+        <div class="phone-header">
+          <div class="caller-id">
+            <div id="aiAvatar" class="avatar-ring is-idle" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                <line x1="12" y1="19" x2="12" y2="22"/>
+              </svg>
+            </div>
+            <div>
+              <h2 id="simHeading" class="caller-name">Asisten Warung Nusantara (AI)</h2>
+              <p class="caller-meta">
+                <span id="callStatusDot" class="status-dot" aria-hidden="true"></span>
+                <span id="callStatusText">Siap dihubungi • Klik "Mulai Telepon"</span>
+              </p>
+            </div>
+          </div>
+
+          <div class="phone-controls">
+            <button id="startCallBtn" type="button" class="btn btn-green">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92Z"/>
+              </svg>
+              Mulai Telepon
+            </button>
+            <button id="endCallBtn" type="button" class="btn btn-primary" disabled>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/>
+                <line x1="22" y1="2" x2="2" y2="22"/>
+              </svg>
+              Tutup
+            </button>
+            <button id="resetSessionBtn" type="button" class="btn btn-secondary btn-sm">
+              Reset
+            </button>
+          </div>
+        </div>
+
+        <!-- Guardrails Telemetry Bar -->
+        <div class="guardrail-strip" aria-label="Guardrail panggilan dan biaya">
+          <div class="guardrail-cell">
+            <span class="guardrail-label">Durasi / Batas</span>
+            <span id="callTimerVal" class="guardrail-val tabular">00:00 / 04:00</span>
+          </div>
+          <div class="guardrail-cell">
+            <span class="guardrail-label">Giliran Bicara</span>
+            <span id="turnCountVal" class="guardrail-val tabular">0 / 12 turn</span>
+          </div>
+          <div class="guardrail-cell">
+            <span class="guardrail-label">Est. Biaya Sesi</span>
+            <span id="costEstVal" class="guardrail-val tabular">$0.0000 / $2.00</span>
+          </div>
+        </div>
+
+        <!-- Chat Transcript -->
+        <div id="chatStream" class="chat-stream" role="log" aria-live="polite" aria-label="Transkrip panggilan telepon">
+          <div id="chatEmptyState" class="chat-empty">
+            <div class="chat-empty-icon" aria-hidden="true">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92Z"/>
+              </svg>
+            </div>
+            <h2>Coba Telepon Warung Voice AI</h2>
+            <p>Tekan <strong>Mulai Telepon</strong> atau klik salah satu contoh ucapan di bawah untuk langsung mencoba pesanan seperti <em>"dua nasi, satu ayam, satu es teh"</em>.</p>
+            <button id="emptyStartBtn" type="button" class="btn btn-green">Angkat &amp; Mulai Simulasi</button>
+          </div>
+        </div>
+
+        <!-- Quick Prompts for Judges -->
+        <div class="quick-prompts">
+          <span class="quick-prompts-label">Contoh Ucapan Cepat (Quick Test):</span>
+          <div class="chip-list" id="quickChips">
+            <button type="button" class="prompt-chip" data-text="Pesan dua nasi, satu ayam, satu es teh">2 nasi, 1 ayam, 1 es teh (Rp55.000)</button>
+            <button type="button" class="prompt-chip" data-text="Menu apa saja yang tersedia?">Menu apa saja?</button>
+            <button type="button" class="prompt-chip" data-text="Tambah satu bakso, satu mie, dan dua kopi">+ 1 bakso, 1 mie, 2 kopi</button>
+            <button type="button" class="prompt-chip" data-text="Buka jam berapa dan bisa bayar QRIS?">Jam buka &amp; QRIS?</button>
+            <button type="button" class="prompt-chip" data-text="Ya, betul, konfirmasi pesanan saya">Ya, konfirmasi pesanan</button>
+            <button type="button" class="prompt-chip" data-text="Ada sate kambing?">Uji anti-halusinasi (sate)</button>
+          </div>
+        </div>
+
+        <!-- Message Input -->
+        <div class="composer">
+          <div id="composerError" class="composer-error" role="alert"></div>
+          <form id="chatForm" class="composer-form" novalidate>
+            <label for="chatInput" class="sr-only">Ketik ucapan pelanggan dalam Bahasa Indonesia</label>
+            <input
+              id="chatInput"
+              class="composer-input"
+              type="text"
+              autocomplete="off"
+              placeholder='Ketik pesanan Anda, misal: "dua nasi, satu ayam, satu es teh"...'
+            >
+            <button id="micBtn" type="button" class="btn btn-secondary" title="Bicara lewat mikrofon browser" aria-label="Bicara lewat mikrofon browser">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                <line x1="12" y1="19" x2="12" y2="22"/>
+              </svg>
+            </button>
+            <button id="sendBtn" type="submit" class="btn btn-primary">
+              Kirim
+            </button>
+          </form>
+
+          <div class="composer-tools">
+            <label class="toggle-inline">
+              <input id="ttsToggle" type="checkbox">
+              <span>Bacakan Balasan AI (Suara Browser id-ID)</span>
+            </label>
+            <span id="micSupportNote">Tips: Ketik angka atau kata ("dua", "2").</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Live Order Summary + Interactive Menu -->
+      <aside class="side-stack" aria-label="Ringkasan pesanan dan daftar menu">
+        <!-- Order Summary Panel -->
+        <section class="panel" aria-labelledby="orderHeading">
+          <div class="panel-head">
+            <h2 id="orderHeading" class="panel-title">Ringkasan Pesanan</h2>
+            <span id="orderStatusBadge" class="badge badge-neutral">Belum Ada Item</span>
+          </div>
+          <div class="panel-body">
+            <div id="cartEmpty" class="cart-empty">
+              Belum ada item di keranjang. Ucapkan pesanan di chat telepon atau klik menu di bawah untuk menambah otomatis.
+            </div>
+            <ul id="cartList" class="cart-list" hidden></ul>
+
+            <div class="cart-total-box">
+              <span class="cart-total-label">Total Otomatis</span>
+              <span id="cartTotalVal" class="cart-total-value tabular">Rp0</span>
+            </div>
+
+            <div class="cart-actions">
+              <button id="confirmOrderBtn" type="button" class="btn btn-green" disabled>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="20 6 9 17 4 12"/>
+                </svg>
+                Konfirmasi Pesanan
+              </button>
+              <button id="clearCartBtn" type="button" class="btn btn-ghost" disabled>
+                Kosongkan
+              </button>
+            </div>
+
+            <div id="confirmedReceipt" class="confirmed-receipt" aria-live="polite">
+              <div class="confirmed-receipt-title">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
+                </svg>
+                <span id="receiptCodeLabel">Pesanan Tercatat</span>
+              </div>
+              <div id="receiptDetailText"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Deterministic Menu Panel -->
+        <section class="panel" aria-labelledby="menuHeading">
+          <div class="panel-head">
+            <h2 id="menuHeading" class="panel-title">Daftar Menu Resmi</h2>
+            <span class="badge badge-green">Harga Pasti (6 Item)</span>
+          </div>
+          <div class="panel-body">
+            <div id="menuGrid" class="menu-list"></div>
+          </div>
+        </section>
+      </aside>
+    </main>
+
+    <!-- Confirmed Orders Log -->
+    <section class="panel history-section" aria-labelledby="historyHeading">
+      <div class="panel-head">
+        <div>
+          <h2 id="historyHeading" class="panel-title">Riwayat Pesanan Terkonfirmasi (Sesi Simulator)</h2>
+        </div>
+        <span id="historyCountBadge" class="badge badge-neutral tabular">0 pesanan</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">ID</th>
+              <th scope="col">Waktu</th>
+              <th scope="col">Rincian Pesanan</th>
+              <th scope="col" class="num-col">Total</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody">
+            <tr>
+              <td colspan="5" style="text-align:center; padding: 24px; color: var(--text-muted);">
+                Belum ada pesanan terkonfirmasi pada sesi ini. Pesanan yang dikonfirmasi akan tercatat di sini seperti di Owner Dashboard.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>Warung Voice AI • Deterministic Pricing + Twilio ConversationRelay Architecture</span>
+      <span>
+        <a href="https://github.com/ayub222/warung-voice-ai" target="_blank" rel="noopener noreferrer">Source Code (MIT)</a>
+        &nbsp;•&nbsp;
+        <a href="https://warung-voice-ai-kcyunmj3-bold-maple-12.cloady.io/dashboard" target="_blank" rel="noopener noreferrer">Owner Dashboard</a>
+      </span>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // === 1. DETERMINISTIC MENU CATALOG (Single Source of Truth) ===
+      const MENU = [
+        {
+          id: 'nasi',
+          name: 'Nasi',
+          price: 15000,
+          note: 'Nasi putih / nasi goreng warung',
+          keywords: ['nasi goreng', 'nasgor', 'nasi rames', 'nasi putih', 'nasi']
+        },
+        {
+          id: 'ayam',
+          name: 'Ayam',
+          price: 20000,
+          note: 'Ayam goreng / bakar sambal',
+          keywords: ['ayam goreng', 'ayam bakar', 'ayam penyet', 'ayam']
+        },
+        {
+          id: 'bakso',
+          name: 'Bakso',
+          price: 18000,
+          note: 'Bakso sapi kuah hangat',
+          keywords: ['bakso urat', 'bakso sapi', 'baso', 'bakso']
+        },
+        {
+          id: 'mie',
+          name: 'Mie',
+          price: 17000,
+          note: 'Mie ayam / mie goreng spesial',
+          keywords: ['mie ayam', 'mi ayam', 'mie goreng', 'mi goreng', 'bakmi', 'mie', 'mi']
+        },
+        {
+          id: 'kopi',
+          name: 'Kopi',
+          price: 8000,
+          note: 'Kopi hitam / kopi susu panas',
+          keywords: ['kopi hitam', 'kopi susu', 'es kopi', 'kopi']
+        },
+        {
+          id: 'es_teh',
+          name: 'Es Teh',
+          price: 5000,
+          note: 'Es teh manis segar',
+          keywords: ['es teh manis', 'es teh tawar', 'es teh', 'esteh', 'teh es', 'teh manis', 'teh']
+        }
+      ];
+
+      const MENU_MAP = Object.fromEntries(MENU.map((m) => [m.id, m]));
+
+      const WORD_TO_NUM = {
+        'se': 1, 'satu': 1, 'seporsi': 1, 'segelas': 1, 'secangkir': 1, 'semangkok': 1, 'sebiji': 1, 'one': 1, 'a': 1,
+        'dua': 2, 'two': 2,
+        'tiga': 3, 'three': 3,
+        'empat': 4, 'four': 4,
+        'lima': 5, 'five': 5,
+        'enam': 6, 'six': 6,
+        'tujuh': 7, 'seven': 7,
+        'delapan': 8, 'eight': 8,
+        'sembilan': 9, 'nine': 9,
+        'sepuluh': 10, 'ten': 10
+      };
+
+      const GUARDRAILS = {
+        maxSeconds: 240,
+        maxTurns: 12,
+        dailyCapUsd: 2.0,
+        costPerSecondUsd: 0.00045
+      };
+
+      // === 2. APPLICATION STATE ===
+      const state = {
+        callActive: false,
+        callEnded: false,
+        callSeconds: 0,
+        turns: 0,
+        estCostUsd: 0,
+        timerHandle: null,
+        aiTyping: false,
+        cart: {}, // { itemId: qty }
+        orderStatus: 'empty', // empty | pending_confirm | confirmed
+        orderSeq: 1,
+        history: []
+      };
+
+      // === 3. DOM REFERENCES ===
+      const el = {
+        aiAvatar: document.getElementById('aiAvatar'),
+        callStatusDot: document.getElementById('callStatusDot'),
+        callStatusText: document.getElementById('callStatusText'),
+        startCallBtn: document.getElementById('startCallBtn'),
+        endCallBtn: document.getElementById('endCallBtn'),
+        resetSessionBtn: document.getElementById('resetSessionBtn'),
+        emptyStartBtn: document.getElementById('emptyStartBtn'),
+        callTimerVal: document.getElementById('callTimerVal'),
+        turnCountVal: document.getElementById('turnCountVal'),
+        costEstVal: document.getElementById('costEstVal'),
+        chatStream: document.getElementById('chatStream'),
+        chatEmptyState: document.getElementById('chatEmptyState'),
+        quickChips: document.getElementById('quickChips'),
+        chatForm: document.getElementById('chatForm'),
+        chatInput: document.getElementById('chatInput'),
+        micBtn: document.getElementById('micBtn'),
+        sendBtn: document.getElementById('sendBtn'),
+        composerError: document.getElementById('composerError'),
+        ttsToggle: document.getElementById('ttsToggle'),
+        micSupportNote: document.getElementById('micSupportNote'),
+        orderStatusBadge: document.getElementById('orderStatusBadge'),
+        cartEmpty: document.getElementById('cartEmpty'),
+        cartList: document.getElementById('cartList'),
+        cartTotalVal: document.getElementById('cartTotalVal'),
+        confirmOrderBtn: document.getElementById('confirmOrderBtn'),
+        clearCartBtn: document.getElementById('clearCartBtn'),
+        confirmedReceipt: document.getElementById('confirmedReceipt'),
+        receiptCodeLabel: document.getElementById('receiptCodeLabel'),
+        receiptDetailText: document.getElementById('receiptDetailText'),
+        menuGrid: document.getElementById('menuGrid'),
+        historyCountBadge: document.getElementById('historyCountBadge'),
+        historyBody: document.getElementById('historyBody'),
+        toast: document.getElementById('toast')
+      };
+
+      let toastTimer = null;
+
+      // === 4. FORMATTERS ===
+      function formatIdr(amount) {
+        return 'Rp' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(Number(amount) || 0);
+      }
+
+      function formatClock(seconds) {
+        const m = String(Math.floor(seconds / 60)).padStart(2, '0');
+        const s = String(seconds % 60).padStart(2, '0');
+        return m + ':' + s;
+      }
+
+      function formatTimeNow() {
+        return new Intl.DateTimeFormat('id-ID', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: false
+        }).format(new Date());
+      }
+
+      function showToast(msg) {
+        el.toast.textContent = msg;
+        el.toast.classList.add('is-visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.toast.classList.remove('is-visible'), 2800);
+      }
+
+      function showComposerError(msg) {
+        if (!msg) {
+          el.composerError.textContent = '';
+          el.composerError.classList.remove('is-visible');
+          return;
+        }
+        el.composerError.textContent = msg;
+        el.composerError.classList.add('is-visible');
+      }
+
+      // === 5. OPTIONAL BROWSER TTS (ZERO CDN) ===
+      function speakIndonesian(text) {
+        if (!el.ttsToggle.checked || !('speechSynthesis' in window)) return;
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text.replace(/\n+/g, '. '));
+          utter.lang = 'id-ID';
+          utter.rate = 1.02;
+          const voices = window.speechSynthesis.getVoices();
+          const idVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('id'));
+          if (idVoice) utter.voice = idVoice;
+          utter.onstart = () => el.aiAvatar.classList.add('is-speaking');
+          utter.onend = () => el.aiAvatar.classList.remove('is-speaking');
+          utter.onerror = () => el.aiAvatar.classList.remove('is-speaking');
+          window.speechSynthesis.speak(utter);
+        } catch (_) {
+          // Graceful no-op if browser blocks autoplay TTS
+        }
+      }
+
+      // === 6. DETERMINISTIC CART & ORDER MATH ===
+      function getCartEntries() {
+        return MENU
+          .filter((item) => (state.cart[item.id] || 0) > 0)
+          .map((item) => ({
+            ...item,
+            qty: state.cart[item.id],
+            subtotal: item.price * state.cart[item.id]
+          }));
+      }
+
+      function getCartTotal() {
+        return getCartEntries().reduce((sum, entry) => sum + entry.subtotal, 0);
+      }
+
+      function getCartSummaryText() {
+        const entries = getCartEntries();
+        if (entries.length === 0) return '';
+        return entries.map((e) => `${e.qty} ${e.name}`).join(', ');
+      }
+
+      function getCartBreakdownLines() {
+        return getCartEntries()
+          .map((e) => `• ${e.qty}x ${e.name} = ${formatIdr(e.subtotal)}`)
+          .join('\n');
+      }
+
+      // === 7. DETERMINISTIC INDONESIAN ORDER PARSER ===
+      function escapeRegExp(str) {
+        return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      }
+
+      function parseQuantityToken(token) {
+        if (!token) return 1;
+        const clean = token.trim().toLowerCase();
+        if (/^\d+$/.test(clean)) {
+          return Math.min(20, Math.max(1, parseInt(clean, 10)));
+        }
+        return WORD_TO_NUM[clean] || 1;
+      }
+
+      function extractOrderItems(rawText) {
+        let text = ' ' + rawText.toLowerCase().replace(/[.,;!?+]/g, ' ').replace(/\s+/g, ' ') + ' ';
+        const found = [];
+
+        // Match longest keyword first so "es teh" matches before "teh", "mie ayam" before "ayam"
+        const keywordEntries = [];
+        MENU.forEach((item) => {
+          item.keywords.forEach((kw) => {
+            keywordEntries.push({ id: item.id, kw });
+          });
+        });
+        keywordEntries.sort((a, b) => b.kw.length - a.kw.length);
+
+        const numWords = Object.keys(WORD_TO_NUM).join('|');
+        const qtyPrefixRe = `(?:(\\d+|${numWords})\\s*(?:porsi|gelas|mangkok|bungkus|cangkir|x|buah)?\\s*)?`;
+
+        keywordEntries.forEach(({ id, kw }) => {
+          const pattern = new RegExp(`(?:^|\\s)${qtyPrefixRe}${escapeRegExp(kw)}(?=\\s|$)`, 'g');
+          text = text.replace(pattern, (match, qtyToken) => {
+            const qty = parseQuantityToken(qtyToken);
+            const existing = found.find((f) => f.id === id);
+            if (existing) {
+              existing.qty = Math.min(20, existing.qty + qty);
+            } else {
+              found.push({ id, qty });
+            }
+            return ' __MATCHED__ ';
+          });
+        });
+
+        return found;
+      }
+
+      function isRemovalIntent(lower) {
+        return /\b(hapus|kurang|kurangi|batalkan|cancel item|ga jadi|gak jadi|tidak jadi|buang)\b/.test(lower);
+      }
+
+      function isClearAllIntent(lower) {
+        return /\b(batal semua|hapus semua|kosongkan|ulang dari awal|reset pesanan)\b/.test(lower);
+      }
+
+      function isConfirmIntent(lower) {
+        return /\b(ya|iya|iyaa|betul|benar|oke|ok|okey|deal|setuju|konfirmasi|confirm|yes|jadi|lanjut|bungkus|pesan sekarang|proses)\b/.test(lower);
+      }
+
+      function isMenuQuery(lower) {
+        return /\b(menu|daftar|harga|jual apa|ada apa|pilihan|list)\b/.test(lower);
+      }
+
+      function isHoursOrLocationQuery(lower) {
+        return /\b(jam buka|buka jam|tutup jam|lokasi|alamat|di mana|dimana|tempat)\b/.test(lower);
+      }
+
+      function isPaymentQuery(lower) {
+        return /\b(bayar|pembayaran|qris|tunai|cash|transfer|gopay|ovo|dana)\b/.test(lower);
+      }
+
+      function isTotalQuery(lower) {
+        return /\b(total|berapa semua|semuanya berapa|tagihan|struk|cek pesanan)\b/.test(lower);
+      }
+
+      function isGreetingOnly(lower) {
+        return /^(halo|hallo|hello|hai|hi|selamat pagi|selamat siang|selamat sore|selamat malam|permisi|assalamualaikum)[\s!.,?]*$/.test(lower);
+      }
+
+      function detectUnavailableFood(lower) {
+        const offMenu = ['sate', 'pizza', 'burger', 'rendang', 'soto', 'rawon', 'martabak', 'sushi', 'pecel', 'gudeg', 'jus', 'jeruk', 'air mineral', 'aqua'];
+        return offMenu.find((w) => new RegExp(`\\b${w}\\b`).test(lower)) || null;
+      }
+
+      function processCustomerUtterance(rawText) {
+        const text = rawText.trim();
+        const lower = text.toLowerCase();
+
+        // 1. Clear all order
+        if (isClearAllIntent(lower)) {
+          state.cart = {};
+          state.orderStatus = 'empty';
+          el.confirmedReceipt.classList.remove('is-visible');
+          renderCart();
+          return {
+            text: 'Baik, semua pesanan sudah saya kosongkan. Silakan sebutkan pesanan baru Anda, misalnya "dua nasi, satu ayam, satu es teh".'
+          };
+        }
+
+        // 2. Check menu item mentions
+        const parsedItems = extractOrderItems(text);
+        if (parsedItems.length > 0) {
+          el.confirmedReceipt.classList.remove('is-visible');
+          const removing = isRemovalIntent(lower);
+          const changes = [];
+
+          parsedItems.forEach(({ id, qty }) => {
+            const item = MENU_MAP[id];
+            const current = state.cart[id] || 0;
+            if (removing) {
+              const next = Math.max(0, current - qty);
+              if (next === 0) delete state.cart[id];
+              else state.cart[id] = next;
+              changes.push(`dikurangi ${qty} ${item.name}`);
+            } else {
+              state.cart[id] = Math.min(20, current + qty);
+              changes.push(`${qty} ${item.name}`);
+            }
+          });
+
+          const total = getCartTotal();
+          state.orderStatus = total > 0 ? 'pending_confirm' : 'empty';
+          renderCart();
+
+          if (total === 0) {
+            return {
+              text: 'Item sudah dikurangi dan keranjang sekarang kosong. Ada menu lain yang ingin dipesan?'
+            };
+          }
+
+          return {
+            text:
+              `Siap, saya catat ${changes.join(', ')}.\n\n` +
+              `Ringkasan pesanan Anda:\n${getCartBreakdownLines()}\n` +
+              `Total: ${formatIdr(total)}.\n\n` +
+              `Apakah pesanannya sudah sesuai untuk dikonfirmasi?`
+          };
+        }
+
+        // 3. Anti-hallucination check for off-menu items
+        const offMenuWord = detectUnavailableFood(lower);
+        if (offMenuWord) {
+          return {
+            text:
+              `Mohon maaf, "${offMenuWord}" belum tersedia di menu Warung kami (saya tidak boleh mengarang menu atau harga).\n\n` +
+              `Menu resmi yang tersedia saat ini:\n` +
+              `• Nasi ${formatIdr(15000)} • Ayam ${formatIdr(20000)}\n` +
+              `• Bakso ${formatIdr(18000)} • Mie ${formatIdr(17000)}\n` +
+              `• Kopi ${formatIdr(8000)} • Es Teh ${formatIdr(5000)}\n\n` +
+              `Mau pesan yang mana?`
+          };
+        }
+
+        // 4. Confirmation intent
+        if (isConfirmIntent(lower)) {
+          const entries = getCartEntries();
+          if (entries.length === 0) {
+            return {
+              text: 'Belum ada pesanan yang tercatat. Sebutkan dulu menu yang ingin dipesan, misalnya "dua nasi, satu ayam, satu es teh".'
+            };
+          }
+          const receipt = confirmCurrentOrder('Suara / Chat');
+          return {
+            confirmed: true,
+            text:
+              `Pesanan ${receipt.id} terkonfirmasi!\n` +
+              `Rincian: ${receipt.summary}\n` +
+              `Total pasti: ${formatIdr(receipt.total)}.\n\n` +
+              `Pesanan langsung diteruskan ke dapur dan tercatat di Owner Dashboard. Terima kasih sudah menelepon Warung Voice AI!`
+          };
+        }
+
+        // 5. FAQ: Menu
+        if (isMenuQuery(lower)) {
+          return {
+            text:
+              'Berikut daftar menu Warung Nusantara beserta harga pastinya:\n' +
+              '• Nasi — Rp15.000\n' +
+              '• Ayam — Rp20.000\n' +
+              '• Bakso — Rp18.000\n' +
+              '• Mie — Rp17.000\n' +
+              '• Kopi — Rp8.000\n' +
+              '• Es Teh — Rp5.000\n\n' +
+              'Silakan langsung sebutkan jumlah dan menunya.'
+          };
+        }
+
+        // 6. FAQ: Hours & Payment (can combine if user asks both!)
+        const infoParts = [];
+        if (isHoursOrLocationQuery(lower)) {
+          infoParts.push('Warung buka setiap hari pukul 08.00 – 21.00 WIB di Jl. Nusantara No. 18 (dekat pasar utama).');
+        }
+        if (isPaymentQuery(lower)) {
+          infoParts.push('Pembayaran bisa tunai (cash) saat ambil/antar, atau scan QRIS langsung.');
+        }
+        if (infoParts.length > 0) {
+          return {
+            text: infoParts.join(' ') + ' Apakah sekalian mau langsung pesan menu?'
+          };
+        }
+
+        // 7. Total query
+        if (isTotalQuery(lower)) {
+          const total = getCartTotal();
+          if (total === 0) {
+            return {
+              text: 'Total saat ini Rp0 karena belum ada menu di pesanan Anda. Mau pesan nasi, ayam, bakso, mie, kopi, atau es teh?'
+            };
+          }
+          return {
+            text:
+              `Rincian pesanan Anda saat ini:\n${getCartBreakdownLines()}\n` +
+              `Total otomatis: ${formatIdr(total)}.\n` +
+              `Ketik "ya, konfirmasi" jika sudah sesuai.`
+          };
+        }
+
+        // 8. Greeting
+        if (isGreetingOnly(lower)) {
+          return {
+            text: 'Halo, selamat datang di Warung Nusantara! Mau pesan menu apa hari ini? Kami ada Nasi, Ayam, Bakso, Mie, Kopi, dan Es Teh.'
+          };
+        }
+
+        // 9. Graceful fallback
+        return {
+          text:
+            'Maaf, saya belum menangkap nama menunya. Sebutkan jumlah dan menu yang tersedia (Nasi Rp15.000, Ayam Rp20.000, Bakso Rp18.000, Mie Rp17.000, Kopi Rp8.000, Es Teh Rp5.000), atau tanya jam buka dan pembayaran.'
+        };
+      }
+
+      // === 8. CHAT RENDERING ===
+      function appendMessage(role, text, options = {}) {
+        if (el.chatEmptyState) {
+          el.chatEmptyState.style.display = 'none';
+        }
+
+        const row = document.createElement('div');
+        row.className = 'msg-row is-' + role;
+
+        if (role !== 'system') {
+          const meta = document.createElement('div');
+          meta.className = 'msg-meta';
+          meta.textContent = (role === 'ai' ? 'Warung AI' : 'Anda (Penelepon)') + ' • ' + formatTimeNow();
+          row.appendChild(meta);
+        }
+
+        const bubble = document.createElement('div');
+        bubble.className = 'msg-bubble' + (options.confirmed ? ' is-confirmed' : '');
+        bubble.textContent = text;
+
+        row.appendChild(bubble);
+        el.chatStream.appendChild(row);
+        el.chatStream.scrollTop = el.chatStream.scrollHeight;
+        return row;
+      }
+
+      function showTypingIndicator() {
+        const row = document.createElement('div');
+        row.className = 'msg-row is-ai';
+        row.id = 'typingRow';
+
+        const meta = document.createElement('div');
+        meta.className = 'msg-meta';
+        meta.textContent = 'Warung AI sedang merespons...';
+        row.appendChild(meta);
+
+        const bubble = document.createElement('div');
+        bubble.className = 'msg-bubble';
+        bubble.innerHTML = '<span class="typing-dots" aria-label="Mengetik"><span></span><span></span><span></span></span>';
+        row.appendChild(bubble);
+
+        el.chatStream.appendChild(row);
+        el.chatStream.scrollTop = el.chatStream.scrollHeight;
+        el.aiAvatar.classList.add('is-speaking');
+      }
+
+      function removeTypingIndicator() {
+        const existing = document.getElementById('typingRow');
+        if (existing) existing.remove();
+        el.aiAvatar.classList.remove('is-speaking');
+      }
+
+      // === 9. GUARDRAIL TELEMETRY & CALL LIFECYCLE ===
+      function updateTelemetryUI() {
+        el.callTimerVal.textContent = `${formatClock(state.callSeconds)} / ${formatClock(GUARDRAILS.maxSeconds)}`;
+        el.turnCountVal.textContent = `${state.turns} / ${GUARDRAILS.maxTurns} turn`;
+        el.costEstVal.textContent = `$${state.estCostUsd.toFixed(4)} / $${GUARDRAILS.dailyCapUsd.toFixed(2)}`;
+      }
+
+      function updateCallStatusUI() {
+        el.startCallBtn.disabled = state.callActive;
+        el.endCallBtn.disabled = !state.callActive;
+
+        el.aiAvatar.classList.toggle('is-idle', !state.callActive);
+        el.callStatusDot.classList.toggle('is-live', state.callActive);
+        el.callStatusDot.classList.toggle('is-ended', !state.callActive && state.callEnded);
+
+        if (state.callActive) {
+          el.callStatusText.textContent = 'Terhubung • ConversationRelay Simulasi Aktif';
+        } else if (state.callEnded) {
+          el.callStatusText.textContent = 'Panggilan berakhir • Klik "Mulai Telepon" untuk sesi baru';
+        } else {
+          el.callStatusText.textContent = 'Siap dihubungi • Klik "Mulai Telepon"';
+        }
+      }
+
+      function startCall(silentGreeting = false) {
+        if (state.callActive) return;
+
+        // If restarting after an ended call, reset call metrics cleanly
+        if (state.callEnded) {
+          state.callSeconds = 0;
+          state.turns = 0;
+          state.estCostUsd = 0;
+          state.callEnded = false;
+        }
+
+        state.callActive = true;
+        updateCallStatusUI();
+        updateTelemetryUI();
+
+        clearInterval(state.timerHandle);
+        state.timerHandle = setInterval(() => {
+          if (!state.callActive) return;
+          state.callSeconds += 1;
+          state.estCostUsd = state.callSeconds * GUARDRAILS.costPerSecondUsd;
+          updateTelemetryUI();
+
+          if (state.callSeconds >= GUARDRAILS.maxSeconds) {
+            appendMessage('system', 'Batas durasi guardrail 240 detik tercapai. Panggilan dihentikan otomatis untuk menjaga biaya.');
+            endCall('Batas durasi guardrail tercapai');
+          }
+        }, 1000);
+
+        appendMessage('system', 'Panggilan simulasi tersambung • Tanpa nomor telepon');
+
+        if (!silentGreeting) {
+          const greeting =
+            'Halo, selamat datang di Warung Voice AI! ' +
+            'Hari ini tersedia Nasi Rp15.000, Ayam Rp20.000, Bakso Rp18.000, Mie Rp17.000, Kopi Rp8.000, dan Es Teh Rp5.000. Mau pesan apa?';
+          appendMessage('ai', greeting);
+          speakIndonesian(greeting);
+        }
+
+        el.chatInput.focus();
+      }
+
+      function endCall(reasonText) {
+        if (!state.callActive) return;
+        state.callActive = false;
+        state.callEnded = true;
+        clearInterval(state.timerHandle);
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        removeTypingIndicator();
+        updateCallStatusUI();
+        appendMessage('system', reasonText || `Panggilan ditutup • Durasi ${formatClock(state.callSeconds)} • Est. biaya $${state.estCostUsd.toFixed(4)}`);
+      }
+
+      function resetSession() {
+        clearInterval(state.timerHandle);
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        state.callActive = false;
+        state.callEnded = false;
+        state.callSeconds = 0;
+        state.turns = 0;
+        state.estCostUsd = 0;
+        state.aiTyping = false;
+        state.cart = {};
+        state.orderStatus = 'empty';
+
+        // Clear chat messages but preserve empty state node
+        Array.from(el.chatStream.children).forEach((child) => {
+          if (child.id !== 'chatEmptyState') child.remove();
+        });
+        el.chatEmptyState.style.display = '';
+        el.confirmedReceipt.classList.remove('is-visible');
+        showComposerError('');
+        updateCallStatusUI();
+        updateTelemetryUI();
+        renderCart();
+        showToast('Sesi simulasi direset.');
+      }
+
+      function handleSendText(rawText) {
+        const text = String(rawText || '').trim();
+        if (!text) {
+          showComposerError('Ketik ucapan atau pesanan terlebih dahulu sebelum mengirim.');
+          el.chatInput.focus();
+          return;
+        }
+        showComposerError('');
+
+        if (state.aiTyping) return;
+
+        // Auto-connect simulated call if judge clicks a quick chip or sends right away
+        if (!state.callActive) {
+          startCall(true);
+        }
+
+        if (state.turns >= GUARDRAILS.maxTurns) {
+          showComposerError('Batas guardrail 12 giliran bicara tercapai pada sesi ini. Klik Reset untuk sesi baru.');
+          endCall('Batas giliran guardrail (12 turn) tercapai');
+          return;
+        }
+
+        state.turns += 1;
+        state.estCostUsd += 0.0012; // small simulated turn cost
+        updateTelemetryUI();
+
+        appendMessage('user', text);
+        el.chatInput.value = '';
+
+        state.aiTyping = true;
+        el.sendBtn.disabled = true;
+        showTypingIndicator();
+
+        setTimeout(() => {
+          removeTypingIndicator();
+          const reply = processCustomerUtterance(text);
+          appendMessage('ai', reply.text, { confirmed: Boolean(reply.confirmed) });
+          speakIndonesian(reply.text);
+          state.aiTyping = false;
+          el.sendBtn.disabled = false;
+          el.chatInput.focus();
+        }, 320);
+      }
+
+      // === 10. CART & ORDER CONFIRMATION ===
+      function confirmCurrentOrder(channelLabel) {
+        const entries = getCartEntries();
+        const total = getCartTotal();
+        if (entries.length === 0) return null;
+
+        const orderId = 'WRG-' + String(state.orderSeq).padStart(3, '0');
+        state.orderSeq += 1;
+        state.orderStatus = 'confirmed';
+
+        const record = {
+          id: orderId,
+          time: formatTimeNow(),
+          summary: getCartSummaryText(),
+          total: total,
+          status: 'Terkonfirmasi (' + channelLabel + ')'
+        };
+        state.history.unshift(record);
+
+        el.receiptCodeLabel.textContent = `Pesanan ${record.id} Terkonfirmasi`;
+        el.receiptDetailText.textContent = `${record.summary} • Total ${formatIdr(record.total)} • Dicatat pukul ${record.time} WIB.`;
+        el.confirmedReceipt.classList.add('is-visible');
+
+        renderCart();
+        renderHistory();
+        showToast(`Pesanan ${record.id} (${formatIdr(record.total)}) berhasil dikonfirmasi!`);
+        return record;
+      }
+
+      function renderCart() {
+        const entries = getCartEntries();
+        const total = getCartTotal();
+
+        el.cartTotalVal.textContent = formatIdr(total);
+        el.cartList.textContent = '';
+
+        if (entries.length === 0) {
+          el.cartEmpty.hidden = false;
+          el.cartList.hidden = true;
+          el.confirmOrderBtn.disabled = true;
+          el.clearCartBtn.disabled = true;
+          el.orderStatusBadge.className = 'badge badge-neutral';
+          el.orderStatusBadge.textContent = 'Belum Ada Item';
+          return;
+        }
+
+        el.cartEmpty.hidden = true;
+        el.cartList.hidden = false;
+        el.clearCartBtn.disabled = false;
+        el.confirmOrderBtn.disabled = state.orderStatus === 'confirmed';
+
+        if (state.orderStatus === 'confirmed') {
+          el.orderStatusBadge.className = 'badge badge-green';
+          el.orderStatusBadge.textContent = 'Terkonfirmasi';
+        } else {
+          el.orderStatusBadge.className = 'badge badge-amber';
+          el.orderStatusBadge.textContent = 'Menunggu Konfirmasi';
+        }
+
+        entries.forEach((entry) => {
+          const li = document.createElement('li');
+          li.className = 'cart-item';
+
+          const info = document.createElement('div');
+          const nameDiv = document.createElement('div');
+          nameDiv.className = 'cart-item-name';
+          nameDiv.textContent = entry.name;
+          const unitDiv = document.createElement('div');
+          unitDiv.className = 'cart-item-unit tabular';
+          unitDiv.textContent = formatIdr(entry.price) + ' / porsi';
+          info.appendChild(nameDiv);
+          info.appendChild(unitDiv);
+
+          const stepper = document.createElement('div');
+          stepper.className = 'qty-stepper';
+
+          const minusBtn = document.createElement('button');
+          minusBtn.type = 'button';
+          minusBtn.className = 'qty-btn';
+          minusBtn.setAttribute('aria-label', 'Kurangi ' + entry.name);
+          minusBtn.textContent = '−';
+          minusBtn.addEventListener('click', () => adjustCartItem(entry.id, -1));
+
+          const countSpan = document.createElement('span');
+          countSpan.className = 'qty-count tabular';
+          countSpan.textContent = String(entry.qty);
+
+          const plusBtn = document.createElement('button');
+          plusBtn.type = 'button';
+          plusBtn.className = 'qty-btn';
+          plusBtn.setAttribute('aria-label', 'Tambah ' + entry.name);
+          plusBtn.textContent = '+';
+          plusBtn.addEventListener('click', () => adjustCartItem(entry.id, 1));
+
+          stepper.appendChild(minusBtn);
+          stepper.appendChild(countSpan);
+          stepper.appendChild(plusBtn);
+
+          const sub = document.createElement('div');
+          sub.className = 'cart-subtotal tabular';
+          sub.textContent = formatIdr(entry.subtotal);
+
+          li.appendChild(info);
+          li.appendChild(stepper);
+          li.appendChild(sub);
+          el.cartList.appendChild(li);
+        });
+      }
+
+      function adjustCartItem(itemId, delta) {
+        const current = state.cart[itemId] || 0;
+        const next = Math.min(20, Math.max(0, current + delta));
+        if (next === 0) delete state.cart[itemId];
+        else state.cart[itemId] = next;
+
+        el.confirmedReceipt.classList.remove('is-visible');
+        state.orderStatus = getCartTotal() > 0 ? 'pending_confirm' : 'empty';
+        renderCart();
+      }
+
+      function renderMenuGrid() {
+        el.menuGrid.textContent = '';
+        MENU.forEach((item) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'menu-btn';
+          btn.setAttribute('aria-label', `Tambah 1 ${item.name} seharga ${formatIdr(item.price)}`);
+
+          const top = document.createElement('div');
+          top.className = 'menu-btn-top';
+
+          const name = document.createElement('span');
+          name.className = 'menu-name';
+          name.textContent = item.name;
+
+          const tag = document.createElement('span');
+          tag.className = 'menu-add-tag';
+          tag.textContent = '+1';
+
+          top.appendChild(name);
+          top.appendChild(tag);
+
+          const price = document.createElement('span');
+          price.className = 'menu-price tabular';
+          price.textContent = formatIdr(item.price);
+
+          const alias = document.createElement('span');
+          alias.className = 'menu-alias';
+          alias.textContent = item.note;
+
+          btn.appendChild(top);
+          btn.appendChild(price);
+          btn.appendChild(alias);
+
+          btn.addEventListener('click', () => {
+            handleSendText('Tambah 1 ' + item.name);
+          });
+
+          el.menuGrid.appendChild(btn);
+        });
+      }
+
+      function renderHistory() {
+        el.historyCountBadge.textContent = state.history.length + ' pesanan';
+        el.historyBody.textContent = '';
+
+        if (state.history.length === 0) {
+          const tr = document.createElement('tr');
+          const td = document.createElement('td');
+          td.colSpan = 5;
+          td.style.textAlign = 'center';
+          td.style.padding = '24px';
+          td.style.color = 'var(--text-muted)';
+          td.textContent = 'Belum ada pesanan terkonfirmasi pada sesi ini. Pesanan yang dikonfirmasi akan tercatat di sini seperti di Owner Dashboard.';
+          tr.appendChild(td);
+          el.historyBody.appendChild(tr);
+          return;
+        }
+
+        state.history.forEach((row) => {
+          const tr = document.createElement('tr');
+
+          const tdId = document.createElement('td');
+          tdId.className = 'tabular';
+          tdId.style.fontWeight = '700';
+          tdId.textContent = row.id;
+
+          const tdTime = document.createElement('td');
+          tdTime.className = 'tabular';
+          tdTime.textContent = row.time + ' WIB';
+
+          const tdItems = document.createElement('td');
+          tdItems.textContent = row.summary;
+
+          const tdTotal = document.createElement('td');
+          tdTotal.className = 'num-col tabular';
+          tdTotal.style.fontWeight = '700';
+          tdTotal.textContent = formatIdr(row.total);
+
+          const tdStatus = document.createElement('td');
+          const badge = document.createElement('span');
+          badge.className = 'badge badge-green';
+          badge.textContent = row.status;
+          tdStatus.appendChild(badge);
+
+          tr.appendChild(tdId);
+          tr.appendChild(tdTime);
+          tr.appendChild(tdItems);
+          tr.appendChild(tdTotal);
+          tr.appendChild(tdStatus);
+          el.historyBody.appendChild(tr);
+        });
+      }
+
+      // === 11. OPTIONAL WEB SPEECH MICROPHONE (ZERO CDN, GRACEFUL FALLBACK) ===
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      let recognition = null;
+      let isListening = false;
+
+      if (SpeechRecognition) {
+        recognition = new SpeechRecognition();
+        recognition.lang = 'id-ID';
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
+
+        recognition.onstart = () => {
+          isListening = true;
+          el.micBtn.classList.remove('btn-secondary');
+          el.micBtn.classList.add('btn-primary');
+          el.micSupportNote.textContent = 'Mendengarkan suara Anda (id-ID)...';
+        };
+
+        recognition.onresult = (event) => {
+          const transcript = event.results?.[0]?.[0]?.transcript || '';
+          if (transcript) {
+            el.chatInput.value = transcript;
+            handleSendText(transcript);
+          }
+        };
+
+        recognition.onerror = () => {
+          showToast('Mikrofon tidak aktif. Anda tetap bisa mengetik atau klik tombol cepat.');
+        };
+
+        recognition.onend = () => {
+          isListening = false;
+          el.micBtn.classList.remove('btn-primary');
+          el.micBtn.classList.add('btn-secondary');
+          el.micSupportNote.textContent = 'Tips: Klik mikrofon atau ketik ("dua nasi, satu ayam").';
+        };
+
+        el.micBtn.addEventListener('click', () => {
+          if (isListening) {
+            recognition.stop();
+          } else {
+            if (!state.callActive) startCall(true);
+            try {
+              recognition.start();
+            } catch (_) {
+              showToast('Mikrofon sedang digunakan.');
+            }
+          }
+        });
+      } else {
+        el.micBtn.disabled = true;
+        el.micBtn.title = 'Browser tidak mendukung Web Speech API — gunakan input ketik';
+        el.micSupportNote.textContent = 'Ketik langsung atau klik tombol cepat di atas.';
+      }
+
+      // === 12. EVENT WIRING ===
+      el.startCallBtn.addEventListener('click', () => startCall(false));
+      el.emptyStartBtn.addEventListener('click', () => startCall(false));
+      el.endCallBtn.addEventListener('click', () => endCall());
+      el.resetSessionBtn.addEventListener('click', resetSession);
+
+      el.chatForm.addEventListener('submit', (evt) => {
+        evt.preventDefault();
+        handleSendText(el.chatInput.value);
+      });
+
+      el.quickChips.addEventListener('click', (evt) => {
+        const chip = evt.target.closest('.prompt-chip');
+        if (!chip) return;
+        const text = chip.getAttribute('data-text');
+        if (text) handleSendText(text);
+      });
+
+      el.confirmOrderBtn.addEventListener('click', () => {
+        if (getCartTotal() === 0) return;
+        if (!state.callActive) startCall(true);
+        const receipt = confirmCurrentOrder('Tombol Konfirmasi');
+        if (receipt) {
+          const msg =
+            `Pesanan ${receipt.id} terkonfirmasi!\n` +
+            `Rincian: ${receipt.summary}\n` +
+            `Total pasti: ${formatIdr(receipt.total)}.\n\n` +
+            `Terima kasih! Pesanan langsung masuk ke dapur dan tercatat di Owner Dashboard.`;
+          appendMessage('ai', msg, { confirmed: true });
+          speakIndonesian(msg);
+        }
+      });
+
+      el.clearCartBtn.addEventListener('click', () => {
+        state.cart = {};
+        state.orderStatus = 'empty';
+        el.confirmedReceipt.classList.remove('is-visible');
+        renderCart();
+        showToast('Keranjang pesanan dikosongkan.');
+      });
+
+      // Init
+      renderMenuGrid();
+      renderCart();
+      renderHistory();
+      updateCallStatusUI();
+      updateTelemetryUI();
+    })();
+  </script>
+</body>
+</html>
