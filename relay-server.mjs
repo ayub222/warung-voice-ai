@@ -240,6 +240,7 @@ const server = http.createServer((req, res) => {
       res.end(JSON.stringify({
         ok: true,
         service: 'twilio-conversation-relay',
+        voice_engine: 'Twilio ConversationRelay + DeepSeek',
         shop: { name: SHOP_NAME, hours: SHOP_HOURS, menu_items: Object.keys(MENU).length },
         whatsapp_webhook_configured: Boolean(WHATSAPP_WEBHOOK_URL),
         guardrails: GUARD,

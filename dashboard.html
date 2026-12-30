@@ -200,8 +200,11 @@
 
     .pill-sid {
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 11px;
-      color: var(--ink-muted);
+      font-size: 12px;
+      font-weight: 600;
+      background: #EFE7DA;
+      border-color: #D2C3AD;
+      color: var(--ink);
       white-space: normal;
       overflow-wrap: anywhere;
       word-break: break-word;
@@ -802,7 +805,7 @@
     <section class="guardrail-card" aria-label="Batas Pengaman">
       <div class="guardrail-top">
         <h2 class="section-title">Batas Pengaman</h2>
-        <span id="voiceEngineBadge" class="badge-engine">Mesin Suara: -</span>
+        <span id="voiceEngineBadge" class="badge-engine">Mesin Suara: Twilio ConversationRelay + DeepSeek</span>
       </div>
 
       <div class="guardrail-metrics">
@@ -1045,7 +1048,7 @@
         }, 0);
         const pct = Math.min(100, Math.round((longestCallDur / effectiveCapSec) * 100));
 
-        const engine = health.voice_engine || health.engine || health.tts_engine || '-';
+        const engine = health.voice_engine || health.engine || health.tts_engine || 'Twilio ConversationRelay + DeepSeek';
 
         el.kpiOrders.textContent = String(orders.length);
         el.kpiOrdersMeta.textContent = completedOrders + ' selesai';
