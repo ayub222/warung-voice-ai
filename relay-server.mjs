@@ -137,6 +137,12 @@ const server = http.createServer((req, res) => {
       res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(orders));
     } else if (url.pathname === '/calls') {
       res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(calls));
+    } else if (url.pathname === '/dashboard') {
+      const revenue=orders.reduce((a,o)=>a+(o.total_idr||0),0);
+      const rows=orders.slice(-20).reverse().map(o=>`<tr><td>${o.id}</td><td>${esc(o.customer_phone||'')}</td><td>${esc((o.items||[]).map(i=>i.qty+' '+i.name).join(', '))}</td><td>${rupiah(o.total_idr||0)}</td><td>${esc(o.status||'')}</td></tr>`).join('');
+      const callRows=calls.slice(-20).reverse().map(c=>`<tr><td>${esc(c.from_number||'')}</td><td>${c.duration_sec||0} dtk</td><td>${c.turns||0}</td><td>$${c.estimated_cost_usd||0}</td><td>${esc(c.status||'')}</td></tr>`).join('');
+      res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
+      res.end(`<!doctype html><html lang="id"><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Warung Voice AI Dashboard</title><style>body{font-family:system-ui;margin:20px;background:#fff8ec;color:#222} .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.card{background:white;border-radius:16px;padding:16px;box-shadow:0 2px 10px #0001}.big{font-size:28px;font-weight:800}table{width:100%;border-collapse:collapse;background:white;border-radius:12px;overflow:hidden}td,th{padding:10px;border-bottom:1px solid #eee;text-align:left}</style></head><body><h1>Warung Voice AI</h1><div class="cards"><div class="card">Pesanan<div class="big">${orders.length}</div></div><div class="card">Pendapatan tercatat<div class="big">${rupiah(revenue)}</div></div><div class="card">Panggilan<div class="big">${calls.length}</div></div><div class="card">Biaya hari ini<div class="big">$${todayCost().toFixed(4)}</div></div></div><h2>Pesanan terakhir</h2><table><tr><th>ID</th><th>Telepon</th><th>Item</th><th>Total</th><th>Status</th></tr>${rows||'<tr><td colspan="5">Belum ada pesanan</td></tr>'}</table><h2>Panggilan terakhir</h2><table><tr><th>Dari</th><th>Durasi</th><th>Giliran</th><th>Estimasi biaya</th><th>Status</th></tr>${callRows||'<tr><td colspan="5">Belum ada panggilan</td></tr>'}</table></body></html>`);
     } else if (url.pathname === '/menu') {
       res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(MENU));
     } else {
