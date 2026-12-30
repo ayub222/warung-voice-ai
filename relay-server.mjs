@@ -7,7 +7,16 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 8787);
 const PUBLIC_WSS_URL = process.env.PUBLIC_WSS_URL || '';
-const LLM={key:process.env.LLM_API_KEY||'',base:(process.env.LLM_BASE_URL||'https://api.groq.com/openai/v1').replace(/\/$/,''),model:process.env.LLM_MODEL||'llama-3.3-70b-versatile',maxTokens:Number(process.env.LLM_MAX_TOKENS||180)};
+const WHATSAPP_WEBHOOK_URL = (process.env.WHATSAPP_WEBHOOK_URL || '').trim();
+const WHATSAPP_WEBHOOK_TIMEOUT_MS = Number(process.env.WHATSAPP_WEBHOOK_TIMEOUT_MS || 5000);
+const SHOP_NAME = (process.env.SHOP_NAME || '').trim() || 'Warung Ayub';
+const SHOP_HOURS = (process.env.SHOP_HOURS || '').trim() || '08.00-21.00 WIB';
+const LLM = {
+  key: process.env.LLM_API_KEY || '',
+  base: (process.env.LLM_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/$/, ''),
+  model: process.env.LLM_MODEL || 'llama-3.3-70b-versatile',
+  maxTokens: Number(process.env.LLM_MAX_TOKENS || 180),
+};
 const GUARD = {
   dailyBudgetUsd: Number(process.env.DAILY_BUDGET_USD || 2),
   monthlyBudgetUsd: Number(process.env.MONTHLY_BUDGET_USD || 20),
@@ -17,7 +26,7 @@ const GUARD = {
   killSwitch: process.env.KILL_SWITCH === '1',
   costPerMinuteUsd: Number(process.env.COST_PER_MINUTE_USD || 0.035),
 };
-const MENU = {
+const DEFAULT_MENU = {
   nasi: { name: 'Nasi', price: 15000 },
   ayam: { name: 'Ayam goreng', price: 20000 },
   teh: { name: 'Es teh', price: 5000 },
@@ -25,7 +34,37 @@ const MENU = {
   bakso: { name: 'Bakso', price: 18000 },
   mie: { name: 'Mie goreng', price: 17000 },
 };
-const NUM = { satu:1, dua:2, tiga:3, empat:4, lima:5, enam:6, tujuh:7, delapan:8, sembilan:9, sepuluh:10 };
+
+function loadMenu(rawMenuJson) {
+  if (!rawMenuJson || !rawMenuJson.trim()) return { ...DEFAULT_MENU };
+  try {
+    const parsed = JSON.parse(rawMenuJson);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      console.warn('[config] MENU_JSON harus berupa objek JSON; menggunakan menu default.');
+      return { ...DEFAULT_MENU };
+    }
+    const custom = {};
+    for (const [rawKey, entry] of Object.entries(parsed)) {
+      const key = String(rawKey).trim().toLowerCase();
+      if (!key || !entry || typeof entry !== 'object') continue;
+      const name = typeof entry.name === 'string' ? entry.name.trim() : '';
+      const price = Number(entry.price);
+      if (!name || !Number.isFinite(price) || price < 0) continue;
+      custom[key] = { name, price: Math.round(price) };
+    }
+    if (!Object.keys(custom).length) {
+      console.warn('[config] MENU_JSON tidak memiliki item valid; menggunakan menu default.');
+      return { ...DEFAULT_MENU };
+    }
+    return custom;
+  } catch (err) {
+    console.warn(`[config] Gagal parse MENU_JSON (${err.message}); menggunakan menu default.`);
+    return { ...DEFAULT_MENU };
+  }
+}
+
+const MENU = loadMenu(process.env.MENU_JSON);
+const NUM = { satu: 1, dua: 2, tiga: 3, empat: 4, lima: 5, enam: 6, tujuh: 7, delapan: 8, sembilan: 9, sepuluh: 10 };
 const dataDir = path.join(here, 'data');
 fs.mkdirSync(dataDir, { recursive: true });
 const ordersFile = path.join(dataDir, 'orders.json');
@@ -35,13 +74,55 @@ const writeJson = (f, v) => fs.writeFileSync(f, JSON.stringify(v, null, 2));
 let orders = readJson(ordersFile, []);
 let calls = readJson(callsFile, []);
 const rupiah = n => 'Rp' + n.toLocaleString('id-ID');
-const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const escapeRegExp = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const formatMenuList = () => Object.values(MENU).map(i => `${i.name} ${rupiah(i.price)}`).join(', ');
+const sampleOrderHint = () => {
+  const names = Object.values(MENU).slice(0, 3).map(i => i.name.toLowerCase());
+  if (names.length >= 3) return `dua ${names[0]}, satu ${names[1]}, dan satu ${names[2]}`;
+  if (names.length === 2) return `dua ${names[0]} dan satu ${names[1]}`;
+  if (names.length === 1) return `dua ${names[0]}`;
+  return 'dua nasi dan satu es teh';
+};
+
+async function notifyWhatsAppWebhook(order, summaryList) {
+  if (!WHATSAPP_WEBHOOK_URL) return { skipped: true };
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), WHATSAPP_WEBHOOK_TIMEOUT_MS);
+  const payload = {
+    event: 'order.confirmed',
+    shop_name: SHOP_NAME,
+    shop_hours: SHOP_HOURS,
+    order,
+    summary: `Pesanan #${order.id} - ${SHOP_NAME} | Pelanggan: ${order.customer_phone} | Item: ${summaryList} | Total: ${rupiah(order.total_idr)}`,
+  };
+  try {
+    const res = await fetch(WHATSAPP_WEBHOOK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      console.warn(`[webhook] WhatsApp webhook gagal (HTTP ${res.status}) untuk order #${order.id}`);
+      return { ok: false, status: res.status };
+    }
+    return { ok: true, status: res.status };
+  } catch (err) {
+    console.warn(`[webhook] WhatsApp webhook error untuk order #${order.id}: ${err.message}`);
+    return { ok: false, error: err.message };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 
 function parseItems(text) {
-  const t = ' ' + text.toLowerCase().replace(/[^a-z0-9 ]/g, ' ') + ' ';
+  const t = ' ' + text.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ') + ' ';
   const items = [];
   for (const [key, item] of Object.entries(MENU)) {
-    const re = new RegExp(`(?:(\\d+|${Object.keys(NUM).join('|')})\\s+(?:porsi\\s+|gelas\\s+|bungkus\\s+)?)?${key}\\b`);
+    const normalizedKey = key.replace(/[^a-z0-9]+/g, ' ').trim();
+    if (!normalizedKey) continue;
+    const re = new RegExp(`(?:(\\d+|${Object.keys(NUM).join('|')})\\s+(?:porsi\\s+|gelas\\s+|bungkus\\s+)?)?\\b${escapeRegExp(normalizedKey)}\\b`);
     const m = t.match(re);
     if (m) {
       const qty = m[1] ? (NUM[m[1]] || Number(m[1]) || 1) : 1;
@@ -55,21 +136,38 @@ function summarize(items) {
   const list = items.map(i => `${i.qty} ${i.name}`).join(', ');
   return { list, total };
 }
-async function askLlm(text){
- if(!LLM.key)return null;
- try{
-  const r=await fetch(LLM.base+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+LLM.key},body:JSON.stringify({model:LLM.model,max_tokens:LLM.maxTokens,temperature:0.4,messages:[{role:'system',content:'Kamu asisten suara Warung Ayub. Jawab bahasa Indonesia singkat maksimal 2 kalimat. Menu: nasi Rp15.000, ayam goreng Rp20.000, bakso Rp18.000, mie goreng Rp17.000, kopi Rp8.000, es teh Rp5.000. Buka 08.00-21.00 WIB. Jangan mengarang menu, harga, promo, atau janji. Arahkan ke pesanan bila cocok.'},{role:'user',content:text}]})});
-  if(!r.ok)return null;const j=await r.json();return j.choices?.[0]?.message?.content?.trim()||null;
- }catch{return null}
+async function askLlm(text) {
+  if (!LLM.key) return null;
+  try {
+    const systemPrompt = `Kamu asisten suara ${SHOP_NAME}. Jawab bahasa Indonesia singkat maksimal 2 kalimat. Menu: ${formatMenuList()}. Buka ${SHOP_HOURS}. Jangan mengarang menu, harga, promo, atau janji. Arahkan ke pesanan bila cocok.`;
+    const r = await fetch(LLM.base + '/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + LLM.key },
+      body: JSON.stringify({
+        model: LLM.model,
+        max_tokens: LLM.maxTokens,
+        temperature: 0.4,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: text },
+        ],
+      }),
+    });
+    if (!r.ok) return null;
+    const j = await r.json();
+    return j.choices?.[0]?.message?.content?.trim() || null;
+  } catch {
+    return null;
+  }
 }
-function faq(text){
- const t=text.toLowerCase();
- if(/buka|tutup|jam/.test(t))return 'Kami buka setiap hari pukul delapan pagi sampai sembilan malam. Mau pesan apa?';
- if(/alamat|lokasi|di mana|dimana/.test(t))return 'Alamat lengkap bisa kami kirim lewat WhatsApp. Mau pesan dulu?';
- if(/bayar|pembayaran|qris|tunai/.test(t))return 'Pembayaran bisa tunai atau QRIS saat pesanan diambil. Mau pesan apa?';
- if(/halo|hai|selamat/.test(t))return 'Halo, selamat datang di Warung Ayub. Mau pesan apa hari ini?';
- if(/terima kasih|makasih/.test(t))return 'Sama-sama. Ada lagi yang mau dipesan?';
- return null;
+function faq(text) {
+  const t = text.toLowerCase();
+  if (/buka|tutup|jam/.test(t)) return `Kami buka setiap hari jam ${SHOP_HOURS}. Mau pesan apa?`;
+  if (/alamat|lokasi|di mana|dimana/.test(t)) return 'Alamat lengkap bisa kami kirim lewat WhatsApp. Mau pesan dulu?';
+  if (/bayar|pembayaran|qris|tunai/.test(t)) return 'Pembayaran bisa tunai atau QRIS saat pesanan diambil. Mau pesan apa?';
+  if (/halo|hai|selamat/.test(t)) return `Halo, selamat datang di ${SHOP_NAME}. Mau pesan apa hari ini?`;
+  if (/terima kasih|makasih/.test(t)) return 'Sama-sama. Ada lagi yang mau dipesan?';
+  return null;
 }
 function todayCost() {
   const day = new Date().toISOString().slice(0, 10);
@@ -92,9 +190,15 @@ function wsSend(socket, obj) {
   const payload = Buffer.from(JSON.stringify(obj));
   let header;
   if (payload.length < 126) { header = Buffer.from([0x81, payload.length]); }
-  else if (payload.length < 65536) { header = Buffer.alloc(4); header[0]=0x81; header[1]=126; header.writeUInt16BE(payload.length,2); }
-  else { header = Buffer.alloc(10); header[0]=0x81; header[1]=127; header.writeBigUInt64BE(BigInt(payload.length),2); }
+  else if (payload.length < 65536) { header = Buffer.alloc(4); header[0] = 0x81; header[1] = 126; header.writeUInt16BE(payload.length, 2); }
+  else { header = Buffer.alloc(10); header[0] = 0x81; header[1] = 127; header.writeBigUInt64BE(BigInt(payload.length), 2); }
   socket.write(Buffer.concat([header, payload]));
+}
+function wsClose(socket) {
+  if (!socket.destroyed && socket.writable) {
+    socket.write(Buffer.from([0x88, 0x02, 0x03, 0xe8]));
+  }
+  socket.end();
 }
 function wsFrames(socket, onText, onClose) {
   let buf = Buffer.alloc(0);
@@ -111,7 +215,7 @@ function wsFrames(socket, onText, onClose) {
       let payload = buf.subarray(off, off + len);
       if (masked) { const mask = buf.subarray(maskOff, maskOff + 4); payload = Buffer.from(payload.map((b, i) => b ^ mask[i % 4])); }
       buf = buf.subarray(off + len);
-      if (opcode === 8) { socket.end(); onClose(); return; }
+      if (opcode === 8) { wsClose(socket); onClose(); return; }
       if (opcode === 9) continue;
       if (opcode === 1) onText(payload.toString('utf8'));
     }
@@ -128,23 +232,35 @@ const server = http.createServer((req, res) => {
     if (url.pathname === '/voice') {
       const host = req.headers.host || `localhost:${PORT}`;
       const wss = PUBLIC_WSS_URL || `wss://${host}/relay`;
+      const greeting = `Halo, selamat datang di ${SHOP_NAME}. Mau pesan apa hari ini?`;
       res.writeHead(200, { 'Content-Type': 'text/xml' });
-      res.end(`<?xml version="1.0" encoding="UTF-8"?><Response><Connect><ConversationRelay url="${esc(wss)}" welcomeGreeting="Halo, selamat datang di Warung Ayub. Mau pesan apa hari ini?" language="id-ID" interruptible="true" /></Connect></Response>`);
+      res.end(`<?xml version="1.0" encoding="UTF-8"?><Response><Connect><ConversationRelay url="${esc(wss)}" welcomeGreeting="${esc(greeting)}" language="id-ID" interruptible="true" /></Connect></Response>`);
     } else if (url.pathname === '/health') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ ok: true, service: 'twilio-conversation-relay', guardrails: GUARD, today_cost_usd: todayCost(), orders: orders.length, calls: calls.length }));
+      res.end(JSON.stringify({
+        ok: true,
+        service: 'twilio-conversation-relay',
+        shop: { name: SHOP_NAME, hours: SHOP_HOURS, menu_items: Object.keys(MENU).length },
+        whatsapp_webhook_configured: Boolean(WHATSAPP_WEBHOOK_URL),
+        guardrails: GUARD,
+        today_cost_usd: todayCost(),
+        orders: orders.length,
+        calls: calls.length,
+      }));
     } else if (url.pathname === '/orders') {
       res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(orders));
     } else if (url.pathname === '/calls') {
       res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(calls));
     } else if (url.pathname === '/dashboard') {
-      try { const html=fs.readFileSync(path.join(here,'dashboard.html'),'utf8'); res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}); res.end(html); }
-      catch { res.writeHead(500,{'Content-Type':'text/plain'}); res.end('dashboard.html belum ada'); }
+      try { const html = fs.readFileSync(path.join(here, 'dashboard.html'), 'utf8'); res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(html); }
+      catch { res.writeHead(500, { 'Content-Type': 'text/plain' }); res.end('dashboard.html belum ada'); }
     } else if (url.pathname === '/menu') {
       res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(MENU));
+    } else if (url.pathname === '/shop') {
+      res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ name: SHOP_NAME, hours: SHOP_HOURS, menu: MENU }));
     } else {
       res.writeHead(200, { 'Content-Type': 'text/plain' });
-      res.end('Twilio Conversation Relay backend siap. Endpoint: /voice /relay /health /menu /orders /calls');
+      res.end('Twilio Conversation Relay backend siap. Endpoint: /voice /relay /health /shop /menu /orders /calls');
     }
   });
 });
@@ -162,7 +278,7 @@ server.on('upgrade', (req, socket) => {
     calls.push({ call_sid: session.callSid, from_number: session.from, to_number: session.to, status, duration_sec: duration, turns: session.turns, estimated_cost_usd: Number(((duration / 60) * GUARD.costPerMinuteUsd).toFixed(4)), transcript: session.transcript.join('\n'), started_at: new Date(started).toISOString(), ended_at: new Date().toISOString() });
     writeJson(callsFile, calls);
   };
-  const timer = setTimeout(() => { say('Maaf, waktu panggilan habis. Terima kasih sudah menghubungi Warung Ayub.'); wsSend(socket, { type: 'end' }); finish('blocked'); socket.end(); }, GUARD.maxCallDurationSec * 1000);
+  const timer = setTimeout(() => { say(`Maaf, waktu panggilan habis. Terima kasih sudah menghubungi ${SHOP_NAME}.`); wsSend(socket, { type: 'end' }); finish('blocked'); wsClose(socket); }, GUARD.maxCallDurationSec * 1000);
   wsFrames(socket, async raw => {
     let msg; try { msg = JSON.parse(raw); } catch { return; }
     if (msg.type === 'setup') {
@@ -171,7 +287,7 @@ server.on('upgrade', (req, socket) => {
       session.to = msg.to || session.to;
       if (GUARD.killSwitch || todayCost() >= GUARD.dailyBudgetUsd || callsTodayFrom(session.from) >= GUARD.maxCallsPerNumberDaily) {
         say('Maaf, layanan pesan suara sedang berhenti sementara. Silakan hubungi kami lewat WhatsApp.');
-        wsSend(socket, { type: 'end' }); finish('blocked'); clearTimeout(timer); socket.end();
+        wsSend(socket, { type: 'end' }); finish('blocked'); clearTimeout(timer); wsClose(socket);
       }
       return;
     }
@@ -182,20 +298,30 @@ server.on('upgrade', (req, socket) => {
     session.transcript.push('caller: ' + text);
     if (session.turns > GUARD.maxTurns) {
       say('Maaf, percakapan terlalu panjang. Pesanan belum kami catat, silakan hubungi lewat WhatsApp.');
-      wsSend(socket, { type: 'end' }); finish('blocked'); clearTimeout(timer); socket.end(); return;
+      wsSend(socket, { type: 'end' }); finish('blocked'); clearTimeout(timer); wsClose(socket); return;
     }
     const low = text.toLowerCase();
     if (/\b(menu|apa saja|daftar)\b/.test(low) && session.stage === 'order') {
-      say('Menu kami: nasi lima belas ribu, ayam goreng dua puluh ribu, bakso delapan belas ribu, mie goreng tujuh belas ribu, kopi delapan ribu, es teh lima ribu. Mau pesan apa?');
+      say(`Menu ${SHOP_NAME}: ${formatMenuList()}. Buka ${SHOP_HOURS}. Mau pesan apa?`);
       return;
     }
     if (session.stage === 'confirm') {
       if (/\b(ya|iya|betul|benar|oke|ok|setuju|lanjut)\b/.test(low)) {
         const { list, total } = summarize(session.items);
-        const order = { id: orders.length + 1, call_sid: session.callSid, customer_phone: session.from, items: session.items, total_idr: total, status: 'confirmed', created_at: new Date().toISOString() };
+        const order = {
+          id: orders.length + 1,
+          shop_name: SHOP_NAME,
+          call_sid: session.callSid,
+          customer_phone: session.from,
+          items: session.items,
+          total_idr: total,
+          status: 'confirmed',
+          created_at: new Date().toISOString(),
+        };
         orders.push(order); writeJson(ordersFile, orders);
+        void notifyWhatsAppWebhook(order, list);
         say(`Siap, pesanan ${list} total ${rupiah(total)} sudah tercatat. Terima kasih.`);
-        wsSend(socket, { type: 'end' }); finish('completed'); clearTimeout(timer); socket.end();
+        wsSend(socket, { type: 'end' }); finish('completed'); clearTimeout(timer); wsClose(socket);
       } else if (/\b(tidak|batal|ubah|ganti)\b/.test(low)) {
         session.items = []; session.stage = 'order';
         say('Baik, pesanan dibatalkan. Mau pesan apa sebagai gantinya?');
@@ -207,7 +333,7 @@ server.on('upgrade', (req, socket) => {
     const items = parseItems(text);
     if (!items.length) {
       const answer = faq(text) || await askLlm(text);
-      say(answer || 'Maaf, saya belum menangkap pesanannya. Sebutkan misalnya: dua nasi, satu ayam, dan satu es teh.');
+      say(answer || `Maaf, saya belum menangkap pesanannya. Sebutkan misalnya: ${sampleOrderHint()}.`);
       return;
     }
     session.items = items; session.stage = 'confirm';
@@ -216,4 +342,4 @@ server.on('upgrade', (req, socket) => {
   }, () => { clearTimeout(timer); finish('completed'); });
 });
 
-server.listen(PORT, () => console.log(`Conversation Relay backend listening on ${PORT}`));
+server.listen(PORT, () => console.log(`Conversation Relay backend listening on ${PORT} (${SHOP_NAME})`));
