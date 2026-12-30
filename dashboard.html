@@ -10,7 +10,7 @@
       --surface: #FFFFFF;
       --surface-soft: #FAF7F2;
       --ink: #231F1C;
-      --ink-muted: #6E655D;
+      --ink-muted: #4E463F;
       --border: #E8DFD1;
       --accent: #B83A2D;
       --accent-dark: #962E23;
@@ -202,12 +202,14 @@
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-size: 11px;
       color: var(--ink-muted);
+      white-space: normal;
+      overflow-wrap: anywhere;
+      word-break: break-word;
     }
 
     .pill-text {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      overflow-wrap: anywhere;
+      word-break: break-word;
     }
 
     .dot {
@@ -290,8 +292,10 @@
 
     .kpi-meta {
       font-size: 12px;
+      font-weight: 500;
       color: var(--ink-muted);
       font-variant-numeric: tabular-nums;
+      line-height: 1.35;
     }
 
     /* Guardrail Card */
@@ -619,9 +623,10 @@
       font-size: 11px;
       color: var(--ink-muted);
       max-width: 100%;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      line-height: 1.35;
     }
 
     .empty-state {
@@ -659,7 +664,7 @@
 
       .list-header {
         display: grid;
-        grid-template-columns: 92px minmax(0, 1.8fr) minmax(130px, 1fr) 110px;
+        grid-template-columns: 96px minmax(160px, 1.8fr) minmax(130px, 1fr) 115px;
         gap: 10px;
         padding: 0 12px;
         font-size: 11px;
@@ -667,6 +672,13 @@
         color: var(--ink-muted);
         text-transform: uppercase;
         letter-spacing: 0.03em;
+        line-height: 1.3;
+      }
+
+      .list-header > span {
+        min-width: 0;
+        white-space: normal;
+        overflow-wrap: break-word;
       }
 
       .list-header .col-right {
@@ -675,7 +687,7 @@
 
       .item-card {
         display: grid;
-        grid-template-columns: 92px minmax(0, 1.8fr) minmax(130px, 1fr) 110px;
+        grid-template-columns: 96px minmax(160px, 1.8fr) minmax(130px, 1fr) 115px;
         gap: 10px;
         align-items: center;
         padding: 11px 12px;
@@ -735,17 +747,17 @@
         <div class="pills">
           <span id="backendPill" class="pill pill-live">
             <span class="dot"></span>
-            <span id="backendLabel" class="pill-text">Backend Live</span>
+            <span id="backendLabel" class="pill-text">Server Aktif</span>
           </span>
           <span id="webhookPill" class="pill pill-sync">
             <span class="dot"></span>
-            <span id="webhookLabel" class="pill-text">Webhook Idle</span>
+            <span id="webhookLabel" class="pill-text">Webhook Siaga</span>
           </span>
           <span id="latestSidPill" class="pill pill-sid" title="CallSid terakhir">
             <span id="latestSidLabel" class="pill-text">CallSid: -</span>
           </span>
         </div>
-        <span id="lastSync" class="sync-time">Sync: --:--:--</span>
+        <span id="lastSync" class="sync-time">Sinkron: --:--:--</span>
       </div>
     </header>
 
@@ -765,52 +777,52 @@
           <span class="kpi-tag kpi-tag-accent">Rp</span>
         </div>
         <div id="kpiRevenue" class="kpi-value">Rp 0</div>
-        <div id="kpiRevenueMeta" class="kpi-meta">Order revenue</div>
+        <div id="kpiRevenueMeta" class="kpi-meta">Pendapatan pesanan</div>
       </article>
 
       <article class="kpi-card">
         <div class="kpi-head">
           <span class="kpi-label">Panggilan</span>
-          <span class="kpi-tag">Voice</span>
+          <span class="kpi-tag">Suara</span>
         </div>
         <div id="kpiCalls" class="kpi-value">0</div>
-        <div id="kpiCallsMeta" class="kpi-meta">Rata 0s</div>
+        <div id="kpiCallsMeta" class="kpi-meta">Rata-rata 0s</div>
       </article>
 
       <article class="kpi-card">
         <div class="kpi-head">
-          <span class="kpi-label">Spend</span>
+          <span class="kpi-label">Biaya</span>
           <span class="kpi-tag kpi-tag-accent">USD</span>
         </div>
         <div id="kpiCost" class="kpi-value">$0.00</div>
-        <div id="kpiCostMeta" class="kpi-meta">Twilio + LLM</div>
+        <div id="kpiCostMeta" class="kpi-meta">Telepon &amp; AI</div>
       </article>
     </section>
 
-    <section class="guardrail-card" aria-label="Guardrail">
+    <section class="guardrail-card" aria-label="Batas Pengaman">
       <div class="guardrail-top">
-        <h2 class="section-title">Guardrail</h2>
-        <span id="voiceEngineBadge" class="badge-engine">Engine: -</span>
+        <h2 class="section-title">Batas Pengaman</h2>
+        <span id="voiceEngineBadge" class="badge-engine">Mesin Suara: -</span>
       </div>
 
       <div class="guardrail-metrics">
         <div class="g-box">
-          <span class="g-label">Cap Durasi</span>
-          <span id="capDuration" class="g-val">240s</span>
+          <span class="g-label">Durasi Terlama</span>
+          <span id="capDuration" class="g-val">0s</span>
         </div>
         <div class="g-box">
           <span class="g-label">Durasi Maks</span>
-          <span id="maxDuration" class="g-val">0s</span>
+          <span id="maxDuration" class="g-val">Belum diset</span>
         </div>
         <div class="g-box">
-          <span class="g-label">Spend Cap</span>
-          <span id="spendCapVal" class="g-val">$0.00</span>
+          <span class="g-label">Batas Biaya</span>
+          <span id="spendCapVal" class="g-val">Belum diset</span>
         </div>
       </div>
 
       <div class="cap-bar-wrap">
         <div class="cap-bar-head">
-          <span id="capStatusLabel">Status Cap: Aman</span>
+          <span id="capStatusLabel">Status Batas: Aman</span>
           <span id="capPercent">0%</span>
         </div>
         <div class="cap-track">
@@ -850,7 +862,7 @@
     </section>
 
     <footer class="app-footer">
-      <span>Order: Rp · Twilio/LLM: USD</span>
+      <span>Pesanan: Rp · Telepon &amp; AI: USD</span>
       <span id="footerCount">0 pesanan · 0 panggilan</span>
     </footer>
   </main>
@@ -950,9 +962,9 @@
 
       function setBackendStatus(isLive, webhookOk, latestSid) {
         el.backendPill.className = 'pill ' + (isLive ? 'pill-live' : 'pill-offline');
-        el.backendLabel.textContent = isLive ? 'Backend Live' : 'Backend Offline';
+        el.backendLabel.textContent = isLive ? 'Server Aktif' : 'Server Mati';
         el.webhookPill.className = 'pill ' + (webhookOk ? 'pill-live' : 'pill-sync');
-        el.webhookLabel.textContent = webhookOk ? 'Webhook OK' : 'Webhook Idle';
+        el.webhookLabel.textContent = webhookOk ? 'Webhook Aktif' : 'Webhook Siaga';
         el.latestSidLabel.textContent = 'CallSid: ' + shortSid(latestSid);
         el.latestSidPill.title = latestSid ? ('CallSid: ' + latestSid) : 'Belum ada CallSid';
       }
@@ -985,8 +997,8 @@
             type: 'calls',
             id: String(c.id ?? callSid ?? ('CALL-' + (idx + 1))),
             title: c.from || c.caller || c.phone || ('Panggilan #' + (idx + 1)),
-            customer: c.intent || c.summary || c.direction || 'Inbound',
-            status: c.status || (duration > CAP_SECONDS ? 'capped' : 'selesai'),
+            customer: c.intent || c.summary || c.direction || 'Panggilan Masuk',
+            status: c.status || (duration > CAP_SECONDS ? 'terbatas' : 'selesai'),
             duration: duration,
             costUsd: costUsd,
             callSid: callSid,
@@ -1016,14 +1028,22 @@
         const totalCostUsd = calls.reduce(function (sum, c) {
           return sum + (Number(c.costUsd) || 0);
         }, 0);
+        const guardrails = (health && typeof health.guardrails === 'object' && health.guardrails) ? health.guardrails : {};
         const guardrailUsd = Number(health.cost_usd ?? health.total_cost_usd ?? totalCostUsd);
-        const spendCapUsd = Number(health.spend_cap_usd ?? health.cost_cap_usd ?? health.budget_usd ?? 0);
 
-        const capSec = Number(health.duration_cap_sec ?? health.cap_seconds ?? CAP_SECONDS) || CAP_SECONDS;
-        const maxDur = calls.reduce(function (m, c) {
+        const rawSpendCap = guardrails.dailyBudgetUsd ?? health.dailyBudgetUsd ?? health.spend_cap_usd ?? health.cost_cap_usd ?? health.budget_usd;
+        const spendCapNum = (rawSpendCap !== null && rawSpendCap !== undefined && rawSpendCap !== '') ? Number(rawSpendCap) : NaN;
+        const hasSpendCap = Number.isFinite(spendCapNum) && spendCapNum > 0;
+
+        const rawMaxCallDur = guardrails.maxCallDurationSec ?? health.maxCallDurationSec ?? health.duration_cap_sec ?? health.cap_seconds;
+        const maxCallDurNum = (rawMaxCallDur !== null && rawMaxCallDur !== undefined && rawMaxCallDur !== '') ? Number(rawMaxCallDur) : NaN;
+        const hasMaxCallDur = Number.isFinite(maxCallDurNum) && maxCallDurNum > 0;
+
+        const effectiveCapSec = hasMaxCallDur ? maxCallDurNum : CAP_SECONDS;
+        const longestCallDur = calls.reduce(function (m, c) {
           return Math.max(m, Number(c.duration) || 0);
         }, 0);
-        const pct = Math.min(100, Math.round((maxDur / capSec) * 100));
+        const pct = Math.min(100, Math.round((longestCallDur / effectiveCapSec) * 100));
 
         const engine = health.voice_engine || health.engine || health.tts_engine || '-';
 
@@ -1031,19 +1051,19 @@
         el.kpiOrdersMeta.textContent = completedOrders + ' selesai';
 
         el.kpiRevenue.textContent = formatRp(revenueRp);
-        el.kpiRevenueMeta.textContent = 'Order revenue';
+        el.kpiRevenueMeta.textContent = 'Pendapatan pesanan';
 
         el.kpiCalls.textContent = String(calls.length);
-        el.kpiCallsMeta.textContent = 'Rata ' + avgDuration + 's';
+        el.kpiCallsMeta.textContent = 'Rata-rata ' + avgDuration + 's';
 
         el.kpiCost.textContent = formatUsd(guardrailUsd);
-        el.kpiCostMeta.textContent = 'Twilio + LLM';
+        el.kpiCostMeta.textContent = 'Telepon & AI';
 
-        el.voiceEngineBadge.textContent = 'Engine: ' + engine;
-        el.capDuration.textContent = capSec + 's';
-        el.maxDuration.textContent = maxDur + 's';
-        el.spendCapVal.textContent = spendCapUsd > 0 ? formatUsd(spendCapUsd) : formatUsd(guardrailUsd);
-        el.capStatusLabel.textContent = 'Status Cap: ' + (maxDur >= capSec ? 'Tercapai' : 'Aman');
+        el.voiceEngineBadge.textContent = 'Mesin Suara: ' + engine;
+        el.capDuration.textContent = longestCallDur + 's';
+        el.maxDuration.textContent = hasMaxCallDur ? (Math.round(maxCallDurNum) + 's') : 'Belum diset';
+        el.spendCapVal.textContent = hasSpendCap ? formatUsd(spendCapNum) : 'Belum diset';
+        el.capStatusLabel.textContent = 'Status Batas: ' + (longestCallDur >= effectiveCapSec ? 'Tercapai' : 'Aman');
         el.capPercent.textContent = pct + '%';
         el.capFill.style.width = pct + '%';
         el.footerCount.textContent = orders.length + ' pesanan · ' + calls.length + ' panggilan';
@@ -1099,7 +1119,7 @@
           const costClass = isOrder ? 'item-amount' : 'item-amount item-amount-usd';
           const sidChip = item.callSid
             ? '<span class="chip chip-sid" title="' + escapeHtml(item.callSid) + '">CallSid: ' + escapeHtml(item.callSid) + '</span>'
-            : '<span class="chip chip-warn">No CallSid</span>';
+            : '<span class="chip chip-warn">Tanpa CallSid</span>';
 
           return (
             '<article class="item-card">' +
@@ -1157,7 +1177,7 @@
           Boolean(state.health && (state.health.webhook_sync || state.health.webhook === 'ok' || state.health.status === 'ok'));
 
         setBackendStatus(healthOk || ordersOk || callsOk, webhookOk, latestSid);
-        el.lastSync.textContent = 'Sync: ' + new Date().toLocaleTimeString('id-ID', {
+        el.lastSync.textContent = 'Sinkron: ' + new Date().toLocaleTimeString('id-ID', {
           hour: '2-digit',
           minute: '2-digit',
           second: '2-digit'
