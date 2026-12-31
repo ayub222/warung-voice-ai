@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Warung Voice — Dashboard Operasional</title>
+  <meta name="description" content="Dashboard Warung Voice AI: pesanan suara Twilio ConversationRelay + DeepSeek untuk UMKM Indonesia, omzet, panggilan, biaya, dan batas pengaman.">
   <style>
     :root {
       --bg: #F6F1E7;
@@ -725,6 +726,18 @@
         border-top: 1px dashed var(--border);
       }
     }
+    .btn-soft{appearance:none;border:1px solid var(--border);background:var(--surface-soft);color:var(--ink);font-weight:600;font-size:13px;padding:8px 12px;border-radius:999px;cursor:pointer}
+    .btn-soft:hover{border-color:var(--accent);color:var(--accent)}
+    .head-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+    .item-card{cursor:pointer}.item-card:hover{border-color:#D2C3AD}
+    .chip-demo{background:#FFF3D6;border-color:#E8C87A;color:#7A5510}
+    .modal{position:fixed;inset:0;background:rgba(35,31,28,.45);display:none;place-items:center;padding:14px;z-index:50}
+    .modal.open{display:grid}.modal-box{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);max-width:560px;width:100%;max-height:85vh;overflow:auto;padding:16px;box-shadow:var(--shadow)}
+    .menu-row{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border)}
+    .chat{margin:8px 0;padding:9px 11px;border-radius:12px;background:var(--surface-soft);border:1px solid var(--border)}
+    .chat.ai{background:var(--accent-soft);border-color:#F0C7C2}.chat b{display:block;font-size:11px;color:var(--ink-muted);margin-bottom:2px}
+    .detail-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+    .cap-fill.warn{background:var(--warn)}.cap-fill.danger{background:var(--err)}
   </style>
 </head>
 <body>
@@ -735,9 +748,14 @@
           <div class="brand-mark" aria-hidden="true">W</div>
           <div class="brand-text">
             <h1 class="brand-title">Warung Voice</h1>
-            <div class="brand-sub">Operasional Pemilik</div>
+            <div class="brand-sub" id="shopSub">Warung Ayub · 08.00–21.00 WIB</div>
           </div>
         </div>
+        <div class="head-actions">
+          <button id="btnMenu" class="btn-soft" type="button">Menu &amp; Harga</button>
+          <button id="btnDemo" class="btn-soft" type="button">Simulasi Demo</button>
+          <button id="btnResetDemo" class="btn-soft" type="button">Reset Demo</button>
+          <button id="btnPause" class="btn-soft" type="button">Pause</button>
         <button id="btnRefresh" class="btn-refresh" type="button">
           <svg id="refreshIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"></path>
@@ -745,6 +763,7 @@
           </svg>
           <span>Sinkron</span>
         </button>
+        </div>
       </div>
       <div class="status-strip">
         <div class="pills">
@@ -821,6 +840,8 @@
           <span class="g-label">Batas Biaya</span>
           <span id="spendCapVal" class="g-val">Belum diset</span>
         </div>
+        <div class="g-box"><span class="g-label">Batas Bulanan</span><span id="monthlyCapVal" class="g-val">$20</span></div>
+        <div class="g-box"><span class="g-label">Per Nomor</span><span id="perNumberVal" class="g-val">Maks 5x/nomor/hari</span></div>
       </div>
 
       <div class="cap-bar-wrap">
@@ -870,6 +891,8 @@
     </footer>
   </main>
 
+  <div id="menuModal" class="modal" role="dialog" aria-label="Menu dan Harga"><div class="modal-box"><div class="topbar-row"><h2 class="section-title">Menu &amp; Harga</h2><button class="btn-soft" data-close type="button">Tutup</button></div><div id="menuList">Memuat…</div></div></div>
+  <div id="detailModal" class="modal" role="dialog" aria-label="Detail"><div class="modal-box"><div class="topbar-row"><h2 class="section-title" id="detailTitle">Detail</h2><button class="btn-soft" data-close type="button">Tutup</button></div><div id="detailBody"></div><div class="detail-actions" id="detailActions"></div></div></div>
   <script>
     (function () {
       const CAP_SECONDS = 240;
@@ -880,7 +903,7 @@
         calls: [],
         tab: 'all',
         query: '',
-        loading: false
+        loading: false, shop:null, menu:null, paused:false, timer:null, itemsByKey:{}
       };
 
       const el = {
@@ -912,7 +935,10 @@
         searchInput: document.getElementById('searchInput'),
         cardList: document.getElementById('cardList'),
         footerCount: document.getElementById('footerCount'),
-        tabs: Array.from(document.querySelectorAll('.tab-btn'))
+        tabs: Array.from(document.querySelectorAll('.tab-btn')),
+        shopSub:document.getElementById('shopSub'),btnMenu:document.getElementById('btnMenu'),btnDemo:document.getElementById('btnDemo'),btnResetDemo:document.getElementById('btnResetDemo'),btnPause:document.getElementById('btnPause'),
+        menuModal:document.getElementById('menuModal'),menuList:document.getElementById('menuList'),detailModal:document.getElementById('detailModal'),detailTitle:document.getElementById('detailTitle'),detailBody:document.getElementById('detailBody'),detailActions:document.getElementById('detailActions'),
+        monthlyCapVal:document.getElementById('monthlyCapVal'),perNumberVal:document.getElementById('perNumberVal')
       };
 
       function formatRp(num) {
@@ -947,6 +973,12 @@
           .replace(/'/g, '&#39;');
       }
 
+      function maskPhone(v){const s=String(v||'');const d=s.replace(/\D/g,'');if(d.length>=8)return d.slice(0,4)+'****'+d.slice(-4);return s;}
+      function transcriptHtml(t){
+        if(Array.isArray(t)&&t.length)return t.map(function(m){const role=m.role||m.speaker||'AI';const ai=/ai|deepseek|asisten/i.test(role);return '<div class="chat '+(ai?'ai':'')+'"><b>'+escapeHtml(role)+'</b>'+escapeHtml(m.text||m.content||'')+'</div>';}).join('');
+        if(typeof t==='string'&&t.trim())return t.split('\n').map(function(line){const ai=/^(ai|assistant|asisten)/i.test(line);return '<div class="chat '+(ai?'ai':'')+'">'+escapeHtml(line)+'</div>';}).join('');
+        return '<p class="item-sub">Transkrip belum tersedia untuk log ini.</p>';
+      }
       function pickArray(payload, keys) {
         if (Array.isArray(payload)) return payload;
         if (payload && typeof payload === 'object') {
@@ -974,19 +1006,19 @@
 
       function normalizeOrders(raw) {
         return raw.map(function (o, idx) {
-          const total = Number(o.total_rp ?? o.total ?? o.amount ?? o.price ?? 0);
+          const total = Number(o.total_idr ?? o.total_rp ?? o.total ?? o.amount ?? o.price ?? 0);
           const items = Array.isArray(o.items)
-            ? o.items.map(function (i) { return typeof i === 'string' ? i : (i.name || i.menu || 'Item'); }).join(', ')
+            ? o.items.map(function (i) { return typeof i === 'string' ? i : ((i.qty?i.qty+' ':'')+(i.name || i.menu || 'Item')); }).join(', ')
             : (o.summary || o.menu || o.item || ('Pesanan #' + (o.id || idx + 1)));
           return {
             type: 'orders',
             id: String(o.id ?? o.order_id ?? ('ORD-' + (idx + 1))),
             title: items,
-            customer: o.customer_name || o.customer || o.phone || o.from || 'Pelanggan',
+            customer: maskPhone(o.customer_phone || o.customer_name || o.customer || o.phone || o.from || 'Pelanggan'),
             status: o.status || 'baru',
             amount: total,
             callSid: o.call_sid || o.CallSid || o.callSid || '',
-            createdAt: o.created_at || o.timestamp || o.time || ''
+            createdAt: o.created_at || o.timestamp || o.time || '', demo:!!o.demo, transcript:o.transcript||null, waStatus:o.wa_status||'', ownerStatus:o.owner_status||'Proses', raw:o
           };
         });
       }
@@ -999,13 +1031,13 @@
           return {
             type: 'calls',
             id: String(c.id ?? callSid ?? ('CALL-' + (idx + 1))),
-            title: c.from || c.caller || c.phone || ('Panggilan #' + (idx + 1)),
+            title: maskPhone(c.from_number || c.from || c.caller || c.phone || ('Panggilan #' + (idx + 1))),
             customer: c.intent || c.summary || c.direction || 'Panggilan Masuk',
             status: c.status || (duration > CAP_SECONDS ? 'terbatas' : 'selesai'),
             duration: duration,
             costUsd: costUsd,
             callSid: callSid,
-            createdAt: c.created_at || c.timestamp || c.started_at || ''
+            createdAt: c.created_at || c.timestamp || c.started_at || '', demo:!!c.demo, transcript:c.transcript||null, raw:c
           };
         });
       }
@@ -1032,7 +1064,7 @@
           return sum + (Number(c.costUsd) || 0);
         }, 0);
         const guardrails = (health && typeof health.guardrails === 'object' && health.guardrails) ? health.guardrails : {};
-        const guardrailUsd = Number(health.cost_usd ?? health.total_cost_usd ?? totalCostUsd);
+        const guardrailUsd = Number(health.today_cost_usd ?? health.cost_usd ?? health.total_cost_usd ?? totalCostUsd);
 
         const rawSpendCap = guardrails.dailyBudgetUsd ?? health.dailyBudgetUsd ?? health.spend_cap_usd ?? health.cost_cap_usd ?? health.budget_usd;
         const spendCapNum = (rawSpendCap !== null && rawSpendCap !== undefined && rawSpendCap !== '') ? Number(rawSpendCap) : NaN;
@@ -1043,10 +1075,13 @@
         const hasMaxCallDur = Number.isFinite(maxCallDurNum) && maxCallDurNum > 0;
 
         const effectiveCapSec = hasMaxCallDur ? maxCallDurNum : CAP_SECONDS;
-        const longestCallDur = calls.reduce(function (m, c) {
-          return Math.max(m, Number(c.duration) || 0);
-        }, 0);
-        const pct = Math.min(100, Math.round((longestCallDur / effectiveCapSec) * 100));
+        const longestCallDur = calls.reduce(function (m, c) { return Math.max(m, Number(c.duration) || 0); }, 0);
+        const costRatio = hasSpendCap ? (guardrailUsd / spendCapNum) : 0;
+        const durRatio = effectiveCapSec ? (longestCallDur / effectiveCapSec) : 0;
+        const ratio = Math.max(costRatio, durRatio);
+        const kill = guardrails.killSwitch === true;
+        const pct = kill ? 100 : Math.min(100, Math.round(ratio * 100));
+        const capStatus = kill ? 'Kill Switch Aktif' : (ratio >= 1 ? 'Tercapai' : (ratio >= 0.7 ? 'Waspada' : 'Aman'));
 
         const engine = health.voice_engine || health.engine || health.tts_engine || 'Twilio ConversationRelay + DeepSeek';
 
@@ -1066,7 +1101,7 @@
         el.capDuration.textContent = longestCallDur + 's';
         el.maxDuration.textContent = hasMaxCallDur ? (Math.round(maxCallDurNum) + 's') : 'Belum diset';
         el.spendCapVal.textContent = hasSpendCap ? formatUsd(spendCapNum) : 'Belum diset';
-        el.capStatusLabel.textContent = 'Status Batas: ' + (longestCallDur >= effectiveCapSec ? 'Tercapai' : 'Aman');
+        el.capStatusLabel.textContent = 'Status Batas: ' + capStatus; el.capFill.className='cap-fill'+((kill||ratio>=1)?' danger':(ratio>=0.7?' warn':'')); el.monthlyCapVal.textContent=formatUsd(Number(guardrails.monthlyBudgetUsd ?? 20)); el.perNumberVal.textContent='Maks '+(guardrails.maxCallsPerNumberDaily ?? 5)+'x/nomor/hari'; if(state.shop) el.shopSub.textContent=(state.shop.name||'Warung Ayub')+' · '+String(state.shop.hours||'08.00-21.00 WIB').replace('-','–');
         el.capPercent.textContent = pct + '%';
         el.capFill.style.width = pct + '%';
         el.footerCount.textContent = orders.length + ' pesanan · ' + calls.length + ' panggilan';
@@ -1105,7 +1140,7 @@
         }
 
         if (!items.length) {
-          el.cardList.innerHTML = '<div class="empty-state">Belum ada log.</div>';
+          el.cardList.innerHTML = '<div class="empty-state">Belum ada log.<br><br><button class="btn-soft" type="button" data-action="demo">Simulasi Order Demo</button></div>';
           return;
         }
 
@@ -1124,8 +1159,9 @@
             ? '<span class="chip chip-sid" title="' + escapeHtml(item.callSid) + '">CallSid: ' + escapeHtml(item.callSid) + '</span>'
             : '<span class="chip chip-warn">Tanpa CallSid</span>';
 
+          state.itemsByKey[item.type+':'+item.id]=item;
           return (
-            '<article class="item-card">' +
+            '<article class="item-card" data-key="'+escapeHtml(item.type+':'+item.id)+'" tabindex="0">' +
               '<div class="row-cell cell-time">' +
                 '<span>' + escapeHtml(formatTime(item.createdAt)) + '</span>' +
                 typeChip +
@@ -1136,7 +1172,7 @@
               '</div>' +
               '<div class="row-cell cell-meta">' +
                 '<div class="item-status-group">' +
-                  statusChip +
+                  statusChip + (item.demo?'<span class="chip chip-demo">Demo</span>':'') + (item.waStatus?'<span class="chip chip-call">'+escapeHtml(item.waStatus)+'</span>':'') +
                   durationChip +
                 '</div>' +
                 '<div class="' + costClass + '">' + escapeHtml(costText) + '</div>' +
@@ -1158,7 +1194,7 @@
         const results = await Promise.allSettled([
           fetchJson('/health'),
           fetchJson('/orders'),
-          fetchJson('/calls')
+          fetchJson('/calls'), fetchJson('/shop'), fetchJson('/menu')
         ]);
 
         const healthOk = results[0].status === 'fulfilled';
@@ -1168,6 +1204,8 @@
         if (healthOk) state.health = results[0].value || {};
         if (ordersOk) state.orders = normalizeOrders(pickArray(results[1].value, ['orders', 'data', 'items']));
         if (callsOk) state.calls = normalizeCalls(pickArray(results[2].value, ['calls', 'data', 'items']));
+        if (results[3].status==='fulfilled') state.shop=results[3].value;
+        if (results[4].status==='fulfilled') state.menu=results[4].value;
 
         const allWithSid = state.calls.concat(state.orders)
           .filter(function (x) { return Boolean(x.callSid); })
@@ -1176,8 +1214,7 @@
           (state.health && (state.health.last_call_sid || state.health.call_sid || state.health.CallSid)) ||
           '';
 
-        const webhookOk = Boolean(latestSid) ||
-          Boolean(state.health && (state.health.webhook_sync || state.health.webhook === 'ok' || state.health.status === 'ok'));
+const webhookOk = !!(state.health && state.health.whatsapp_webhook_configured === true);
 
         setBackendStatus(healthOk || ordersOk || callsOk, webhookOk, latestSid);
         el.lastSync.textContent = 'Sinkron: ' + new Date().toLocaleTimeString('id-ID', {
@@ -1213,6 +1250,35 @@
         renderList();
       });
 
+      async function postJson(url,body){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});if(!r.ok)throw new Error(url+' '+r.status);return r.json();}
+      async function runDemo(){el.btnDemo.disabled=true;try{await postJson('/demo');await loadAll();}finally{el.btnDemo.disabled=false;}}
+      el.btnDemo.addEventListener('click',runDemo);
+      el.btnResetDemo.addEventListener('click',async function(){await postJson('/demo/reset');loadAll();});
+      el.btnPause.addEventListener('click',function(){state.paused=!state.paused;el.btnPause.textContent=state.paused?'Lanjut':'Pause';});
+      el.btnMenu.addEventListener('click',function(){
+        const menu=state.menu||{};const rows=Object.values(menu);
+        el.menuList.innerHTML=rows.length?rows.map(function(i){return '<div class="menu-row"><span>'+escapeHtml(i.name)+'</span><b>'+escapeHtml(formatRp(i.price))+'</b></div>';}).join(''):'<p class="item-sub">Menu belum termuat.</p>';
+        el.menuModal.classList.add('open');
+      });
+      document.querySelectorAll('[data-close]').forEach(function(b){b.addEventListener('click',function(){el.menuModal.classList.remove('open');el.detailModal.classList.remove('open');});});
+      [el.menuModal,el.detailModal].forEach(function(m){m.addEventListener('click',function(e){if(e.target===m)m.classList.remove('open');});});
+      el.cardList.addEventListener('click',async function(e){
+        if(e.target.closest('[data-action="demo"]')){runDemo();return;}
+        const card=e.target.closest('.item-card');if(!card)return;
+        const item=state.itemsByKey[card.getAttribute('data-key')];if(!item)return;
+        el.detailTitle.textContent=(item.type==='orders'?'Detail Pesanan':'Detail Panggilan')+(item.demo?' (Demo)':'');
+        el.detailBody.innerHTML='<div class="item-title">'+escapeHtml(item.title)+'</div><div class="item-sub">'+escapeHtml(item.customer)+' · '+escapeHtml(item.status)+(item.waStatus?' · '+escapeHtml(item.waStatus):'')+'</div>'+transcriptHtml(item.transcript);
+        el.detailActions.innerHTML='';
+        if(item.type==='orders'){
+          const cur=item.ownerStatus||'Proses';
+          const btn=document.createElement('button');btn.className='btn-refresh';btn.type='button';
+          btn.textContent=cur==='Selesai'?'Status: Selesai':'Proses → Tandai Selesai';btn.disabled=cur==='Selesai';
+          btn.addEventListener('click',async function(){await postJson('/order-status',{id:item.id,status:'Selesai'});el.detailModal.classList.remove('open');loadAll();});
+          el.detailActions.appendChild(btn);
+        }
+        el.detailModal.classList.add('open');
+      });
+      state.timer=setInterval(function(){if(!state.paused&&!document.hidden)loadAll();},8000);
       loadAll();
     })();
   </script>

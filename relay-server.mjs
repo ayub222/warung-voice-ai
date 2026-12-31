@@ -224,6 +224,15 @@ function wsFrames(socket, onText, onClose) {
   socket.on('error', onClose);
 }
 
+function demoData(){
+ const now=new Date().toISOString(); const sid='DEMO-'+Date.now();
+ const items=[{sku:'nasi',name:MENU.nasi?.name||'Nasi',qty:2,price_idr:MENU.nasi?.price||15000,subtotal_idr:2*(MENU.nasi?.price||15000)},{sku:'ayam',name:MENU.ayam?.name||'Ayam goreng',qty:1,price_idr:MENU.ayam?.price||20000,subtotal_idr:MENU.ayam?.price||20000},{sku:'teh',name:MENU.teh?.name||'Es teh',qty:1,price_idr:MENU.teh?.price||5000,subtotal_idr:MENU.teh?.price||5000}];
+ const total=items.reduce((a,i)=>a+i.subtotal_idr,0);
+ const transcript=[{role:'Pelanggan',text:'Halo, saya mau pesan dua nasi, satu ayam goreng, dan satu es teh.'},{role:'AI DeepSeek',text:`Siap. Pesanan Anda 2 Nasi, 1 Ayam goreng, 1 Es teh. Total ${rupiah(total)}. Apakah sudah betul?`},{role:'Pelanggan',text:'Ya, betul.'},{role:'AI DeepSeek',text:`Pesanan tercatat, total ${rupiah(total)}. Notifikasi WhatsApp terkirim ke pemilik. Terima kasih.`}];
+ const order={id:'DEMO-'+Date.now(),demo:true,shop_name:SHOP_NAME,call_sid:sid,customer_phone:'081234564567',items,total_idr:total,status:'confirmed',owner_status:'Proses',wa_status:'WA terkirim (demo)',transcript,created_at:now};
+ const call={call_sid:sid,demo:true,from_number:'081234564567',to_number:'demo',status:'completed',duration_sec:48,turns:4,estimated_cost_usd:0.028,transcript,started_at:now,ended_at:now};
+ return {order,call};
+}
 const server = http.createServer((req, res) => {
   let body = '';
   req.on('data', c => body += c);
@@ -262,9 +271,25 @@ const server = http.createServer((req, res) => {
       res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(MENU));
     } else if (url.pathname === '/shop') {
       res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ name: SHOP_NAME, hours: SHOP_HOURS, menu: MENU }));
+    } else if (url.pathname === '/') {
+      res.writeHead(302,{Location:'/dashboard'}); res.end();
+    } else if (url.pathname === '/robots.txt') {
+      res.writeHead(200,{'Content-Type':'text/plain'}); res.end('User-agent: *\nAllow: /dashboard\nDisallow: /orders\nDisallow: /calls\n');
+    } else if (url.pathname === '/demo' && req.method==='POST') {
+      if(!orders.some(o=>o.demo)){ const d=demoData(); orders.push(d.order); calls.push(d.call); writeJson(ordersFile,orders); writeJson(callsFile,calls); }
+      res.writeHead(200,{'Content-Type':'application/json'}); res.end(JSON.stringify({ok:true,demo:true}));
+    } else if (url.pathname === '/demo/reset' && req.method==='POST') {
+      orders=orders.filter(o=>!o.demo); calls=calls.filter(c=>!c.demo); writeJson(ordersFile,orders); writeJson(callsFile,calls);
+      res.writeHead(200,{'Content-Type':'application/json'}); res.end(JSON.stringify({ok:true,reset:true}));
+    } else if (url.pathname === '/order-status' && req.method==='POST') {
+      let j={}; try{j=JSON.parse(body||'{}')}catch{}
+      const o=orders.find(x=>String(x.id)===String(j.id));
+      if(!o){res.writeHead(404,{'Content-Type':'application/json'});res.end(JSON.stringify({ok:false}));return;}
+      o.owner_status=(j.status==='Selesai'?'Selesai':'Proses'); if(o.owner_status==='Selesai')o.status='selesai';
+      writeJson(ordersFile,orders);
+      res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({ok:true,order:o}));
     } else {
-      res.writeHead(200, { 'Content-Type': 'text/plain' });
-      res.end('Twilio Conversation Relay backend siap. Endpoint: /voice /relay /health /shop /menu /orders /calls');
+      res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('Not found');
     }
   });
 });
