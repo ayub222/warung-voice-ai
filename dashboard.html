@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Warung Voice — Dashboard Operasional</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%8D%9C%3C/text%3E%3C/svg%3E">
   <meta name="description" content="Dashboard Warung Voice AI: pesanan suara Twilio ConversationRelay + DeepSeek untuk UMKM Indonesia, omzet, panggilan, biaya, dan batas pengaman.">
   <style>
     :root {
@@ -841,7 +842,7 @@
           <span id="spendCapVal" class="g-val">Belum diset</span>
         </div>
         <div class="g-box"><span class="g-label">Batas Bulanan</span><span id="monthlyCapVal" class="g-val">$20</span></div>
-        <div class="g-box"><span class="g-label">Per Nomor</span><span id="perNumberVal" class="g-val">Maks 5x/nomor/hari</span></div>
+        <div class="g-box"><span class="g-label">Per Nomor</span><span id="perNumberVal" class="g-val">5x / hari</span></div>
       </div>
 
       <div class="cap-bar-wrap">
@@ -1101,7 +1102,7 @@
         el.capDuration.textContent = longestCallDur + 's';
         el.maxDuration.textContent = hasMaxCallDur ? (Math.round(maxCallDurNum) + 's') : 'Belum diset';
         el.spendCapVal.textContent = hasSpendCap ? formatUsd(spendCapNum) : 'Belum diset';
-        el.capStatusLabel.textContent = 'Status Batas: ' + capStatus; el.capFill.className='cap-fill'+((kill||ratio>=1)?' danger':(ratio>=0.7?' warn':'')); el.monthlyCapVal.textContent=formatUsd(Number(guardrails.monthlyBudgetUsd ?? 20)); el.perNumberVal.textContent='Maks '+(guardrails.maxCallsPerNumberDaily ?? 5)+'x/nomor/hari'; if(state.shop) el.shopSub.textContent=(state.shop.name||'Warung Ayub')+' · '+String(state.shop.hours||'08.00-21.00 WIB').replace('-','–');
+        el.capStatusLabel.textContent = 'Status Batas: ' + capStatus; el.capFill.className='cap-fill'+((kill||ratio>=1)?' danger':(ratio>=0.7?' warn':'')); el.monthlyCapVal.textContent=formatUsd(Number(guardrails.monthlyBudgetUsd ?? 20)); el.perNumberVal.textContent=(guardrails.maxCallsPerNumberDaily ?? 5)+'x / hari'; if(state.shop) el.shopSub.textContent=(state.shop.name||'Warung Ayub')+' · '+String(state.shop.hours||'08.00-21.00 WIB').replace('-','–');
         el.capPercent.textContent = pct + '%';
         el.capFill.style.width = pct + '%';
         el.footerCount.textContent = orders.length + ' pesanan · ' + calls.length + ' panggilan';
