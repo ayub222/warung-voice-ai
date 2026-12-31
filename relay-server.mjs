@@ -285,9 +285,12 @@ const server = http.createServer((req, res) => {
       const wss = PUBLIC_WSS_URL || `wss://${host}/relay`;
       const greeting = `Halo, selamat datang di ${SHOP_NAME}. Mau pesan apa hari ini?`;
       res.writeHead(200, { 'Content-Type': 'text/xml' });
-      const voiceAttr=process.env.TTS_VOICE?` voice="${esc(process.env.TTS_VOICE)}"`:'';
+      const voice=process.env.TTS_VOICE||'id-ID-Standard-A';
       const hints=Object.values(MENU).map(i=>i.name).join(', ')+', nasgor, teh tawar anget, ganti, batal, tambah';
-      res.end(`<?xml version="1.0" encoding="UTF-8"?><Response><Connect><ConversationRelay url="${esc(wss)}" welcomeGreeting="${esc(greeting)}" language="id-ID" ttsLanguage="id-ID" transcriptionLanguage="id-ID"${voiceAttr} interruptible="true" welcomeGreetingInterruptible="true" hints="${esc(hints)}" /></Connect></Response>`);
+      res.end(`<?xml version="1.0" encoding="UTF-8"?><Response><Connect action="https://${esc(host)}/voice-fallback"><ConversationRelay url="${esc(wss)}" welcomeGreeting="${esc(greeting)}" language="id-ID" ttsLanguage="id-ID" transcriptionLanguage="id-ID" ttsProvider="Google" voice="${esc(voice)}" transcriptionProvider="Google" speechModel="telephony" interruptible="true" welcomeGreetingInterruptible="true" hints="${esc(hints)}" /></Connect></Response>`);
+    } else if (url.pathname === '/voice-fallback') {
+      res.writeHead(200, { 'Content-Type': 'text/xml' });
+      res.end(`<?xml version="1.0" encoding="UTF-8"?><Response><Say language="id-ID" voice="Google.id-ID-Standard-A">Maaf, sambungan suara terputus. Silakan pesan lewat WhatsApp warung, atau telepon lagi sebentar lagi. Terima kasih.</Say></Response>`);
     } else if (url.pathname === '/health') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({
