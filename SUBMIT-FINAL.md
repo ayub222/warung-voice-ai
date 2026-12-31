@@ -19,6 +19,10 @@ An affordable Indonesian voice ordering assistant for micro food stalls (*warung
 ---
 
 ## Inspiration
+
+**The problem in 10 seconds:** the warung owner's hands are busy cooking and serving walk-in customers — phone orders ring out and are lost.
+
+**ROI:** ~**US$0.03 (~Rp500)** telephony + AI captures a **Rp55,000** order (**<1% of revenue**), protected by a hard **US$2/day guardrail** so the owner never gets a surprise bill.
 Across Indonesia, millions of small family-run food stalls (*warung*) miss phone orders every day because the owner's hands are busy cooking, plating food, or handling cash. Hiring a dedicated phone cashier is financially out of reach, while typical voice AI agents are either too expensive for Rp5,000–Rp20,000 dishes or prone to hallucinating menu items and prices.
 
 **Warung Voice AI** solves this by answering incoming calls in natural Bahasa Indonesia, parsing everyday speech (such as *"dua nasi, satu ayam, satu es teh"*), computing guaranteed deterministic totals, reading back the order for explicit confirmation, and logging confirmed orders directly to a live Owner Dashboard — all protected by strict cost guardrails designed for micro-business unit economics.
@@ -46,16 +50,13 @@ Across Indonesia, millions of small family-run food stalls (*warung*) miss phone
 
 ```mermaid
 flowchart LR
-    A["Caller (Indonesian Voice)"] --> B["Twilio PSTN Number\n(Pending Promo Credit After Jan 4)"]
-    B --> C["Twilio ConversationRelay\n(STT + TTS + Barge-In)"]
-    C <-->|"WSS /relay"| D["Node.js WebSocket Backend\n(Live on Cloady.io)"]
-    D --> E["Deterministic Order Parser\n& Fixed Price Engine"]
-    D --> F["DeepSeek LLM Fallback\n(Open-Ended Warung Q&A)"]
-    D --> G["Cost Guardrails\n($2/day, 240s, Turn Cap, Kill Switch)"]
-    E --> H["Order & Call Store"]
-    H --> I["Live Owner Dashboard\n(/dashboard)"]
-    J["Mock Webhook Smoke Test\n(mock-webhook-test.mjs)"] -->|"Verified: 1 order, 1 call, Rp55,000"| D
-    K["Judge Browser\n(simulator.html)"] -.->|"Standalone Local Simulation"| E
+    A["Pelanggan Telepon"] --> B["Twilio ConversationRelay
+STT/TTS id-ID + Barge-in"]
+    B <-->|"WSS /relay"| C["relay-server.mjs
+Deterministic parser + $2/day guardrail"]
+    C -->|"Open-ended Q&A only"| D["DeepSeek AI"]
+    C --> E["Dashboard Pemilik"]
+    C --> F["Notif WhatsApp"]
 ```
 
 ---
@@ -71,6 +72,7 @@ flowchart LR
 
 ## Honest Deployment & Testing Status (Transparency Note for Judges)
 - **Live & Verified Today:** The Node.js ConversationRelay backend, WebSocket `/relay` handler, deterministic Indonesian pricing engine, DeepSeek FAQ fallback, cost guardrails (`$2.00/day`, `240s`), and **Live Owner Dashboard** ([https://warung-voice-ai-kcyunmj3-bold-maple-12.cloady.io/dashboard](https://warung-voice-ai-kcyunmj3-bold-maple-12.cloady.io/dashboard)) are live and publicly accessible.
+- **Edge-Case Tests Passed (local):** `test-edge.mjs` 10/10 — local terms (*nasgor gak pake kecap*, *teh tawar anget*), mid-order revision (*ganti ayam jadi bakso*, *batal tehnya*), 2x-miss fallback to WhatsApp order format/owner, barge-in TwiML, first-reply latency ~30ms locally (deterministic path; live DeepSeek/STT latency still to measure on a real call).
 - **Mock Webhook Verification Passed:** Running `mock-webhook-test.mjs` against the backend passed end-to-end with **`orders: 1`**, **`calls: 1`**, and **`total: Rp55,000`**.
 - **PSTN Phone Number Status (Honest Disclosure):** Provisioning a live Twilio PSTN phone number is currently **pending Twilio promotional credit after January 4**. Our Twilio account balance is currently **$0.00**, so **no live PSTN phone calls have been placed yet**.
 - **How Judges Can Experience It Now:**

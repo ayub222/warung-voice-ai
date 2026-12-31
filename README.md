@@ -6,6 +6,29 @@ Real-time Indonesian voice ordering agent for small food businesses (*warung*), 
 
 ---
 
+## The Problem (10 seconds)
+
+The warung owner's hands are busy cooking and serving walk-in customers — so phone orders ring out and are lost. Warung Voice AI answers every call in Bahasa Indonesia, takes the order, and puts it on the owner's dashboard.
+
+## Unit Economics (ROI)
+
+One completed voice order costs about **US$0.03 (~Rp500)** in telephony + AI to capture a **Rp55,000** order — **under 1% of revenue** — with a hard **US$2/day guardrail** (plus 240s max call, per-number cap, kill switch) so the owner can never be surprised by a bill.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Caller["Pelanggan Telepon"] --> Twilio["Twilio ConversationRelay\nSTT/TTS id-ID + Barge-in"]
+  Twilio <-->|WSS /relay| Relay["relay-server.mjs\nDeterministic parser + guardrails"]
+  Relay -->|Open-ended Q&A only| DeepSeek["DeepSeek AI\n(timeout 1.2s, 1 short sentence)"]
+  Relay --> Dash["Dashboard Pemilik"]
+  Relay --> WA["Notif WhatsApp\n(order + fallback format)"]
+```
+
+Voice config: `language`/`ttsLanguage`/`transcriptionLanguage` = `id-ID`, `interruptible` + `welcomeGreetingInterruptible` = true (barge-in), menu hints for STT. No specific TTS voice ID is hard-coded (avoids an invalid voice); set `TTS_VOICE` env only after verifying a voice on the live Twilio account. Local terms (`nasgor gak pake kecap`, `teh tawar anget`), mid-order revisions (`ganti ayam jadi bakso`, `batal tehnya`), and a 2x-miss fallback to a WhatsApp order format / owner handoff are covered by `test-edge.mjs` (10/10 local). **Live PSTN call is not yet proven — waiting for the Twilio promo number (balance US$0).**
+
+---
+
 ## Key Features
 
 - **Twilio Voice & ConversationRelay (`id-ID`):** Handles real-time bidirectional voice sessions over WebSocket (`WS /relay`) with Bahasa Indonesia speech recognition, text-to-speech, and interruption (barge-in) support.
@@ -68,6 +91,7 @@ node relay-server.mjs
 
 # 3. Run the automated end-to-end test suite (in another terminal)
 node test-relay.mjs
+node test-edge.mjs   # edge-case warung: istilah lokal, revisi, fallback 2x
 ```
 
 ### Automated Verification: `12/12` Passing
